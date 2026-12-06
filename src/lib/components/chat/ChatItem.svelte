@@ -1,5 +1,6 @@
 <script lang="ts">
- /** Renders one chat item by kind. Text from the assistant is plain text, never HTML. */
+ /** Renders one chat item by kind. Text is text nodes plus named mentions, never HTML. */
+ import ChatText from './ChatText.svelte';
  import ConfirmCard from './ConfirmCard.svelte';
  import DiscordPreview from './DiscordPreview.svelte';
  import FormCard from './FormCard.svelte';
@@ -26,12 +27,12 @@
  <p
   class="self-end max-w-[88%] bg-sheet-deep px-4 py-2.5 rounded-[1.1rem_0.35rem_1.1rem_0.35rem] text-base leading-normal"
  >
-  {item.text}
+  <ChatText text={item.text} />
  </p>
 {:else if item.kind === 'assistant'}
  <div class="text-[1.0625rem] leading-relaxed">
   <span class="label-sheet block mb-0.5">Ayako{item.at ? ` · ${item.at}` : ''}</span>
-  <p class="whitespace-pre-line">{item.text}</p>
+  <p class="whitespace-pre-line"><ChatText text={item.text} /></p>
  </div>
 {:else if item.kind === 'steps'}
  <div>

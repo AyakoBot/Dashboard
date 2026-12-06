@@ -110,6 +110,8 @@
    {#key data.guild.id}
     <ChatSheet
      title={data.guild.name}
+     plugins={data.plugins}
+     {baseURL}
      {items}
      {connected}
      {busy}

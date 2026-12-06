@@ -1,14 +1,13 @@
 <script lang="ts">
  /**
-  * Server overview: the state in words, the bots on the server, unfinished work pinned on as
-  * paper slips, the engraved index of running features and the features not set up yet.
+  * Server overview: the state in words, the bots on the server, the engraved index of running
+  * features and the features not set up yet.
   * A server without Ayako shows only the invite slip.
   */
  import Bloom from '$lib/components/design/Bloom.svelte';
  import Flourish from '$lib/components/design/Flourish.svelte';
  import Leaf from '$lib/components/design/Leaf.svelte';
  import NotJoined from '$lib/components/guild/NotJoined.svelte';
- import Tape from '$lib/components/design/Tape.svelte';
  import { pluginState } from '$lib/utils/settingsNav.js';
  import type { PageData } from './$types';
 
@@ -17,11 +16,11 @@
  const baseURL = $derived(`/guilds/${guild.id}`);
  const plugins = $derived(data.plugins ?? []);
  const running = $derived(plugins.filter((p) => pluginState(p) === 'grown'));
- const missingBot = $derived(plugins.filter((p) => pluginState(p) === 'bud'));
  const switchedOff = $derived(plugins.filter((p) => pluginState(p) === 'out' && p.rows > 0));
  const notSetUp = $derived(plugins.filter((p) => pluginState(p) === 'out' && p.rows === 0));
+ // Only the feature bots known to be here: a false `present` is no proof of absence.
  const bots = $derived(
-  [...new Map(plugins.filter((p) => p.bot).map((p) => [p.bot!.key, p])).values()].sort((a, b) =>
+  [...new Map(plugins.filter((p) => p.bot?.present).map((p) => [p.bot!.key, p])).values()].sort((a, b) =>
    a.name.localeCompare(b.name)
   )
  );
@@ -57,27 +56,11 @@
    <Leaf state="grown" />Ayako
   </span>
   {#each bots as p (p.bot!.key)}
-   <span class="inline-flex items-center gap-1.5" class:text-paper-faint={!p.bot!.present}>
-    <Leaf state={p.bot!.present ? 'grown' : 'out'} />Ayako | {p.name}{p.bot!.present ? '' : ', not on this server'}
+   <span class="inline-flex items-center gap-1.5">
+    <Leaf state="grown" />Ayako | {p.name}
    </span>
   {/each}
  </p>
-
- {#if missingBot.length}
-  <section class="relative mt-9" aria-labelledby="l-unfinished">
-   <h2 id="l-unfinished" class="section-label mb-3">Unfinished</h2>
-   <div class="slips">
-    {#each missingBot as p, i (p.setting)}
-     <div class="pinned slip on-sheet">
-      {#if i === 0}<Tape class="-top-2.5 left-9" angle={-4} />{/if}
-      <a href="{baseURL}/{p.setting}" class="font-display text-lg font-600 hover:text-petal-ink">{p.title}</a>
-      <span class="det">Set up, but it runs on Ayako | {p.name}, which is not on this server.</span>
-      <a href="https://ayakobot.com/bots" target="_blank" rel="noopener noreferrer" class="btn-quill min-h-8.5 px-3.5 text-sm">Add the bot</a>
-     </div>
-    {/each}
-   </div>
-  </section>
- {/if}
 
  {#if running.length}
   <section class="relative mt-10" aria-labelledby="l-running">
@@ -129,49 +112,6 @@
   transform-origin: 50% 100%;
   animation: sway 12s ease-in-out infinite;
  }
- .slips {
-  display: flex;
-  flex-direction: column;
-  padding: 2px 8px 4px 2px;
- }
- .pinned {
-  position: relative;
-  display: grid;
-  grid-template-columns: 7rem 1fr auto;
-  gap: 4px 16px;
-  align-items: center;
-  padding: 13px 16px;
-  background: var(--sheet-warm);
-  color: var(--quill);
-  border: 1px solid rgba(44, 38, 24, 0.15);
-  border-radius: 0.4rem 1.2rem 0.5rem 1.4rem;
-  box-shadow:
-   0 2px 4px rgba(0, 0, 0, 0.22),
-   0 10px 22px rgba(0, 0, 0, 0.26);
-  transition:
-   transform 0.45s var(--ease-organic),
-   box-shadow 0.45s var(--ease-organic);
- }
- .pinned + .pinned {
-  margin-top: -7px;
- }
- .pinned:nth-child(odd) {
-  transform: rotate(-0.55deg);
-  background: var(--sheet);
- }
- .pinned:nth-child(even) {
-  transform: rotate(0.5deg) translateX(8px);
- }
- .pinned:hover,
- .pinned:focus-within {
-  transform: translateY(-3px);
-  z-index: 2;
- }
- .det {
-  font-size: 0.95rem;
-  line-height: 1.4;
-  color: var(--quill-soft);
- }
  .index {
   list-style: none;
   margin: 0;
@@ -202,14 +142,5 @@
  .cols li {
   padding: 2px 0;
   break-inside: avoid;
- }
- @media (max-width: 640px) {
-  .pinned {
-   grid-template-columns: 1fr auto;
-  }
-  .det {
-   grid-column: 1 / -1;
-   grid-row: 2;
-  }
  }
 </style>

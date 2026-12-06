@@ -27,9 +27,11 @@ export const categoryLabel = (category: string | null) =>
  */
 export const isEnabled = (p: { enabled?: boolean; rows?: number }) => p.enabled ?? (p.rows ?? 0) > 0;
 
-/** Running when enabled and, if it has its own bot, that bot is present. */
-export const pluginState = (p: Plugin): 'grown' | 'bud' | 'out' =>
- !isEnabled(p) ? 'out' : p.bot && !p.bot.present ? 'bud' : 'grown';
+/**
+ * Running when enabled. A feature's own bot is optional: without it the main bot does the
+ * work, and `bot.present` can be false while the bot is on the server, so it never counts here.
+ */
+export const pluginState = (p: Plugin): 'grown' | 'out' => (isEnabled(p) ? 'grown' : 'out');
 
 /** v3 plugins grouped by category, groups and plugins sorted by name. */
 export const groupPlugins = (plugins: GETGuildPlugins) => {

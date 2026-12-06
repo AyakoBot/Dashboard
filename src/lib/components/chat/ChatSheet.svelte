@@ -8,12 +8,17 @@
  import Tape from '$lib/components/design/Tape.svelte';
  import TornEdge from '$lib/components/design/TornEdge.svelte';
  import { page } from '$app/state';
- import { tick } from 'svelte';
+ import type { GETGuildPlugins } from '$lib/scripts/index.js';
+ import { setContext, tick } from 'svelte';
  import ChatItemView from './ChatItem.svelte';
+ import ChatPrivacy from './ChatPrivacy.svelte';
+ import { mentionNames, parseMentions, type MentionNames } from './mentions.js';
  import type { ChatItem } from './types.js';
 
  const {
   title,
+  plugins = null,
+  baseURL = '',
   items = [],
   connected = false,
   busy = false,
@@ -25,6 +30,9 @@
   onreview
  }: {
   title: string;
+  /** The server's features and the path of its pages, for <s:setting> mentions. */
+  plugins?: GETGuildPlugins | null;
+  baseURL?: string;
   items?: ChatItem[];
   connected?: boolean;
   busy?: boolean;
@@ -36,6 +44,28 @@
   onrevert?: (id: string) => void;
   onreview?: (id: string, values: Record<string, string>) => void;
  } = $props();
+
+ // ---- the privacy notice: agreed once per browser; a new version of the notice asks again
+ const NOTICE = 'ayako-chat-notice';
+ const NOTICE_VERSION = '1';
+ // null until the browser has been asked, so a returning user never sees the notice flash by.
+ let agreed = $state<boolean | null>(null);
+ $effect(() => {
+  try {
+   agreed = localStorage.getItem(NOTICE) === NOTICE_VERSION;
+  } catch {
+   agreed = false;
+  }
+ });
+ const agree = () => {
+  agreed = true;
+  try {
+   localStorage.setItem(NOTICE, NOTICE_VERSION);
+  } catch {
+   // Storage is blocked: the notice is asked again on the next visit.
+  }
+ };
+ const locked = $derived(connected && agreed !== true);
 
  let draft = $state('');
  let composer = $state<HTMLTextAreaElement>();
@@ -59,12 +89,8 @@
  const load = async () => {
   if (lists || loading) return;
   loading = true;
-  // Threads (10, 11, 12) are not settings targets; @everyone shares the server's id.
   lists = await Promise.all([get('/channels'), get('/roles')])
-   .then(([channels, roles]) => ({
-    channels: channels.filter((c) => ![10, 11, 12].includes(c.type ?? 0)),
-    roles: roles.filter((r) => r.id !== page.params.guildId)
-   }))
+   .then(([channels, roles]) => ({ channels, roles }))
    .catch(() => 'failed' as const);
   loading = false;
  };
@@ -86,7 +112,11 @@
  const matches = $derived.by(() => {
   if (!mention || !lists || lists === 'failed') return [];
   const q = squash(mention.query);
-  const pool = mention.trigger === '#' ? lists.channels : lists.roles;
+  // Threads (10, 11, 12) are not settings targets; @everyone shares the server's id.
+  const pool =
+   mention.trigger === '#'
+    ? lists.channels.filter((c) => ![10, 11, 12].includes(c.type ?? 0))
+    : lists.roles.filter((r) => r.id !== page.params.guildId);
   const hits = pool.filter((p) => squash(p.name).includes(q));
   return [...hits.filter((p) => squash(p.name).startsWith(q)), ...hits.filter((p) => !squash(p.name).startsWith(q))].slice(0, 8);
  });
@@ -120,6 +150,57 @@
 
  const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
+ // ---- mentions in the chat text, shown by name (see ChatText)
+ const mentioned = $derived(
+  items.flatMap((i) => (i.kind === 'user' || i.kind === 'assistant' ? parseMentions(i.text) : []))
+ );
+ let users = $state<Record<string, string>>({});
+ // Plain Set on purpose: bookkeeping only, nothing renders from it.
+ const asked = new Set<string>();
+ $effect(() => {
+  if (mentioned.some((m) => m.kind === 'channel' || m.kind === 'role')) void load();
+  const missing = [...new Set(mentioned.flatMap((m) => (m.kind === 'user' ? [m.id] : [])))].filter(
+   (id) => !asked.has(id)
+  );
+  if (!missing.length) return;
+  missing.forEach((id) => asked.add(id));
+  fetch('/api', {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({
+    method: 'POST',
+    path: `/guilds/${page.params.guildId}/member-search`,
+    body: { ids: missing.slice(0, 100) }
+   })
+  })
+   .then((r) => (r.ok ? r.json() : []))
+   .then((found: { id: string; username: string; global_name: string | null }[]) => {
+    for (const u of found) users[u.id] = u.global_name ?? u.username;
+   })
+   .catch(() => {});
+ });
+
+ // While the lists load a name reads "…"; when they cannot be loaded the id stands in.
+ const named = (pool: 'channels' | 'roles', id: string, gone: string): Pick =>
+  !lists
+   ? { id, name: '…' }
+   : lists === 'failed'
+     ? { id, name: id }
+     : (lists[pool].find((p) => p.id === id) ?? { id, name: gone });
+
+ setContext<MentionNames>(mentionNames, {
+  channel: (id) => named('channels', id, 'deleted-channel').name,
+  role: (id) => named('roles', id, 'deleted-role'),
+  user: (id) => users[id] ?? id,
+  setting: (setting, row) => {
+   for (const p of plugins ?? []) {
+    const hit = p.setting.toLowerCase() === setting ? p : p.extras.find((e) => e.setting.toLowerCase() === setting);
+    if (hit) return { href: `${baseURL}/${hit.setting}${row ? `?row=${encodeURIComponent(row)}` : ''}`, title: hit.title };
+   }
+   return null;
+  }
+ });
+
  const send = () => {
   const text = draft.trim();
   if (!text || !connected || busy) return;
@@ -141,7 +222,9 @@
   {#if connected}<span class="label-sheet shrink-0">Kept 7 days</span>{/if}
  </header>
 
- <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 px-6 pt-2 pb-6" role="log" aria-label="Conversation" aria-live="polite">
+ {#if connected && agreed === false}<ChatPrivacy onagree={agree} />{/if}
+
+ <div inert={locked} class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 px-6 pt-2 pb-6" role="log" aria-label="Conversation" aria-live="polite">
   {#if !connected && items.length === 0}
    <div class="card-sheet relative mt-2 px-5 py-4">
     <Tape class="-top-2.5 left-8" angle={-4} />
@@ -159,6 +242,7 @@
  </div>
 
  <form
+  inert={locked}
   class="px-6 pt-2.5 pb-3.5 border-t border-quill/15"
   onsubmit={(e) => {
    e.preventDefault();

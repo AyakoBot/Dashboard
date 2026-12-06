@@ -8,6 +8,7 @@
  import PluginField from '$lib/components/guild/PluginField.svelte';
  import type { GETGuildPlugin, POSTGuildPluginRow } from '$lib/scripts/index.js';
  import { noteEdited } from '$lib/stores/recentFeatures.svelte.js';
+ import { page } from '$app/state';
  import { SvelteMap } from 'svelte/reactivity';
  import type { PageData } from './$types';
 
@@ -16,7 +17,12 @@
  // Writable derived: follows navigation, replaced by the fresh schema after each save.
  let schema = $derived<GETGuildPlugin>(data.schema);
  // The open entry is tracked by id, never by position, so a save cannot move the edit elsewhere.
- let selectedId = $derived<string | null>(data.schema.rows[0]?.id ?? null);
+ // A link from the chat can name the entry to open (?row=); otherwise the first one is shown.
+ let selectedId = $derived<string | null>(
+  data.schema.rows.find((r) => r.id === page.url.searchParams.get('row'))?.id ??
+   data.schema.rows[0]?.id ??
+   null
+ );
  const row = $derived(schema.rows.find((r) => r.id === selectedId) ?? schema.rows[0] ?? null);
  // A single-row feature's row is keyed by the server and created on the first save.
  const rowId = $derived(row?.id ?? (schema.multiRow ? null : data.guildId));
