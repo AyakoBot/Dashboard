@@ -5,6 +5,8 @@
  "main": ".svelte-kit/cloudflare/_worker.js",
  "compatibility_date": "2026-11-01",
  "compatibility_flags": ["nodejs_als"],
+ // Variables set in the Cloudflare dashboard (ALLOWED_USER_IDS) survive a deploy.
+ "keep_vars": true,
  "assets": {
   "binding": "ASSETS",
   "directory": ".svelte-kit/cloudflare"
