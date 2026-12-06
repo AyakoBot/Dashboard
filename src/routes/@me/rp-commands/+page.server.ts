@@ -1,51 +1,21 @@
-import makeRequest from '$lib/scripts/util/makeRequest.js';
-import interactions from '@ayako/bot/src/BaseClient/Other/constants/interactions.js';
+import { PUBLIC_FORWARD } from '$env/static/public';
+import type { RPState } from '$lib/scripts/v3.js';
+import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types.js';
 
 export const load: PageServerLoad = async (event) => {
- const allCommands = [...new Set(interactions.map((i) => i.aliasOf))].map((i) => ({
-  name: i,
-  aliases: [...new Set(interactions.filter((x) => x.aliasOf === i).map((x) => x.name))]
- }));
+ const res = await event
+  .fetch(PUBLIC_FORWARD, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({ method: 'GET', path: '/@me/rp' })
+  })
+  .catch(() => null);
 
- const singleCommands = allCommands.filter((i) => !i.name);
- singleCommands.forEach((i) => {
-  i.aliases
-   .filter((a) => !allCommands.find((x) => x.name === a))
-   .forEach((a) => allCommands.push({ name: a, aliases: [] }));
- });
+ // An empty page would claim nothing is blocked; a failed load must say so instead.
+ const state = res?.ok ? ((await res.json().catch(() => null)) as RPState | null) : null;
+ if (!Array.isArray(state?.blocks))
+  error(502, 'Your RP command blocks could not be loaded. Try again later.');
 
- const commands = allCommands
-  .filter(
-   (i): i is { name: string; aliases: string[] } =>
-    !i.aliases.some((a) => singleCommands.find((x) => x.name === a)) && !!i.name
-  )
-  .sort((a, b) => a.name.localeCompare(b.name));
-
- const baseStates = await makeRequest({ method: 'GET', path: '/@me/rp' }, {}, event.fetch);
- const stateMap = new Map<string, { command: string; users: Set<string> }>();
-
- baseStates?.forEach((s) => {
-  s.commands.forEach((c) => {
-   if (stateMap.has(c)) stateMap.get(c)?.users.add(s.user);
-   else stateMap.set(c, { command: c, users: new Set([s.user]) });
-  });
- });
-
- const allIds = new Set<string>();
- stateMap.forEach((s) => s.users.forEach((u) => (u !== '0' ? allIds.add(u) : undefined)));
-
- const users = allIds.size
-  ? await makeRequest(
-     { method: 'PUT', path: '/users/find-many', userIds: [...allIds] },
-     {},
-     event.fetch
-    )
-  : [];
-
- return {
-  commands,
-  stateMap,
-  users: [...allIds].map((id) => users?.find((u) => u.id === id) || { id })
- };
+ return { state };
 };

@@ -1,153 +1,246 @@
 <script lang="ts">
- import clsx from 'clsx';
  import Badge from '$lib/components/generic/Badge.svelte';
- import Card from '$lib/components/generic/Card.svelte';
- import Switch from '$lib/components/generic/Switch.svelte';
  import Button from '$lib/components/generic/Button.svelte';
- import LoadingSpinner from '$lib/components/generic/LoadingSpinner.svelte';
+ import EmptyState from '$lib/components/generic/EmptyState.svelte';
  import FormField from '$lib/components/generic/FormField.svelte';
- import Toast from '$lib/components/generic/Toast.svelte';
  import LiveRegion from '$lib/components/generic/LiveRegion.svelte';
- import MultiInstanceSetting from '$lib/components/guild/MultiInstanceSetting.svelte';
+ import LoadingSpinner from '$lib/components/generic/LoadingSpinner.svelte';
+ import Modal from '$lib/components/generic/Modal.svelte';
+ import ProgressIndicator from '$lib/components/generic/ProgressIndicator.svelte';
+ import Select from '$lib/components/generic/Select.svelte';
+ import Skeleton from '$lib/components/generic/Skeleton.svelte';
+ import Switch from '$lib/components/generic/Switch.svelte';
+ import Tabs from '$lib/components/generic/Tabs.svelte';
+ import TextInput from '$lib/components/generic/TextInput.svelte';
+ import Timestamp from '$lib/components/generic/Timestamp.svelte';
+ import Toast from '$lib/components/generic/Toast.svelte';
  import { ERROR_DEFINITIONS } from '$lib/scripts/errorDefinitions.js';
+ import ChatSheet from '$lib/components/chat/ChatSheet.svelte';
+ import type { ChatItem } from '$lib/components/chat/types.js';
+ import Bloom from '$lib/components/design/Bloom.svelte';
+ import Flourish from '$lib/components/design/Flourish.svelte';
+ import Sprig from '$lib/components/design/Sprig.svelte';
+ import Tape from '$lib/components/design/Tape.svelte';
+ import StemNav, { type StemGroup } from '$lib/components/layout/StemNav.svelte';
 
- let showToastExample = $state(false);
- let toastMessage = $state('');
- let liveRegionMessage = $state('');
- let formError = $state('');
-
- // Color tokens from uno.config.ts
- const colors = {
-  primary: [
-   { name: 'primary-50', value: '#eef0ff', css: 'bg-primary-50' },
-   { name: 'primary-100', value: '#dde1ff', css: 'bg-primary-100' },
-   { name: 'primary-200', value: '#bbc3ff', css: 'bg-primary-200' },
-   { name: 'primary-300', value: '#8e99ff', css: 'bg-primary-300' },
-   { name: 'primary-400', value: '#5c69eb', css: 'bg-primary-400' },
-   { name: 'primary-500', value: '#3644d9', css: 'bg-primary-500' },
-   { name: 'primary-600', value: '#2732b3', css: 'bg-primary-600' },
-   { name: 'primary-700', value: '#1f2690', css: 'bg-primary-700' },
-   { name: 'primary-800', value: '#1a2177', css: 'bg-primary-800' },
-   { name: 'primary-900', value: '#181f63', css: 'bg-primary-900' }
-  ],
-  neutral: [
-   { name: 'main-darkest', value: '#0f0f0f', css: 'bg-main-darkest' },
-   { name: 'main-pre-darkest', value: '#131313', css: 'bg-main-pre-darkest' },
-   { name: 'main-darker', value: '#1a1a1a', css: 'bg-main-darker' },
-   { name: 'main-dark', value: '#1f1f1f', css: 'bg-main-dark' },
-   { name: 'main-dark-hover', value: '#2a2a2a', css: 'bg-main-dark-hover' },
-   { name: 'main', value: '#262626', css: 'bg-main' },
-   { name: 'main-light', value: '#2d2d2d', css: 'bg-main-light' },
-   { name: 'main-lighter', value: '#333333', css: 'bg-main-lighter' },
-   { name: 'main-lightest', value: '#404040', css: 'bg-main-lightest' }
-  ],
-  text: [
-   { name: 'main-text-active', value: '#ffffff', css: 'text-main-text-active' },
-   { name: 'main-text', value: '#e4e4e7', css: 'text-main-text' },
-   { name: 'alt-text', value: '#a1a1aa', css: 'text-alt-text' },
-   { name: 'muted-text', value: '#71717a', css: 'text-muted-text' }
-  ],
-  accents: [
-   { name: 'accent-purple', value: '#a855f7', css: 'bg-accent-purple' },
-   { name: 'accent-pink', value: '#ec4899', css: 'bg-accent-pink' },
-   { name: 'accent-cyan', value: '#06b6d4', css: 'bg-accent-cyan' },
-   { name: 'accent-emerald', value: '#10b981', css: 'bg-accent-emerald' },
-   { name: 'accent-amber', value: '#f59e0b', css: 'bg-accent-amber' },
-   { name: 'accent-coral', value: '#fb7185', css: 'bg-accent-coral' }
-  ],
-  semantic: [
-   { name: 'primary', value: '#5c69eb', css: 'bg-primary' },
-   { name: 'secondary', value: '#52525b', css: 'bg-secondary' },
-   { name: 'danger', value: '#ef4444', css: 'bg-danger' },
-   { name: 'success', value: '#16a34a', css: 'bg-success' },
-   { name: 'warning', value: '#b45309', css: 'bg-warning' },
-   { name: 'info', value: '#3b82f6', css: 'bg-info' }
-  ],
-  special: [
-   { name: 'blurple', value: '#5865f2', css: 'bg-blurple' },
-   { name: 'check-checked', value: '#22c55e', css: 'bg-check-checked' },
-   { name: 'check-unchecked', value: '#52525b', css: 'bg-check-unchecked' },
-   { name: 'fake-white', value: '#f3fefc', css: 'bg-fake-white' }
-  ]
+ // ---- clipboard with feedback -------------------------------------------
+ let copiedKey = $state('');
+ let copyTimer: ReturnType<typeof setTimeout> | undefined;
+ const copy = (key: string, value: string) => {
+  navigator.clipboard.writeText(value);
+  copiedKey = key;
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => (copiedKey = ''), 1500);
  };
 
- const buttonVariants = [
-  { name: 'Primary', class: 'btn-primary' },
-  { name: 'Secondary', class: 'btn-secondary' },
-  { name: 'Danger', class: 'btn-danger' },
-  { name: 'Success', class: 'btn-success' },
-  { name: 'Warning', class: 'btn-warning' },
-  { name: 'Info', class: 'btn-info' },
-  { name: 'Ghost', class: 'btn-ghost' },
-  { name: 'Ghost Primary', class: 'btn-ghost-primary' },
-  { name: 'Ghost Danger', class: 'btn-ghost-danger' },
-  { name: 'Glass', class: 'btn-glass' },
-  { name: 'Glass Primary', class: 'btn-glass-primary' },
-  { name: 'Outlined', class: 'btn-outlined' },
-  { name: 'Outlined Primary', class: 'btn-outlined-primary' },
-  { name: 'Outlined Danger', class: 'btn-outlined-danger' },
-  { name: 'Icon', class: 'btn-icon' },
-  { name: 'Icon Primary', class: 'btn-icon-primary' },
-  { name: 'Link', class: 'btn-link' }
- ];
+ // ---- demo state ---------------------------------------------------------
+ let switchOn = $state(true);
+ let switchSmall = $state(false);
+ let switchDisabled = $state(true);
+ let textValue = $state('');
+ let limitedValue = $state('');
+ let emailError = $state('');
+ let showModal = $state(false);
+ let toastMessage = $state('');
+ let toastType = $state<'success' | 'error' | 'info'>('info');
+ let liveMessage = $state('');
+ let selectSingle = $state<unknown[]>([]);
+ let selectMulti = $state<unknown[]>([]);
+ let progressDemo = $state(64);
+ let motionKey = $state(0);
 
- const glassEffects = [
-  { name: 'Light Glass', class: 'glass', description: 'Basic glass morphism effect' },
-  { name: 'Heavy Glass', class: 'glass-heavy', description: 'Stronger blur and opacity' },
-  { name: 'Dark Glass', class: 'glass-dark', description: 'Dark variant for light backgrounds' },
-  { name: 'Glass Card', class: 'glass-card', description: 'Card component with glass effect' },
-  { name: 'Glass Panel', class: 'glass-panel', description: 'Panel component with glass effect' },
-  { name: 'Glass Tooltip', class: 'glass-tooltip', description: 'Tooltip styling with glass' }
- ];
+ const announce = () => {
+  liveMessage = `Update announced at ${new Date().toLocaleTimeString()}`;
+  setTimeout(() => (liveMessage = ''), 3000);
+ };
 
- const cardStyles = [
-  { name: 'Base Card', class: 'card-base' },
-  { name: 'Hover Card', class: 'card-hover' },
-  { name: 'Glass Card', class: 'card-glass' }
- ];
+ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
+  toastType = type;
+  toastMessage = message;
+ };
 
- const shadows = [
-  { name: 'Main Shadow', class: 'box-shadow-main' },
-  { name: 'Glow Shadow', class: 'shadow-glow' },
-  { name: 'Soft Shadow', class: 'shadow-soft' },
-  { name: 'Hard Shadow', class: 'shadow-hard' }
- ];
-
- const fonts = [
+ // ---- token data (mirrors uno.config.ts; keep in sync via change protocol)
+ const tokenGroups = [
   {
-   name: 'Poppins',
-   class: 'font-poppins',
-   sample: 'The quick brown fox jumps over the lazy dog',
-   usage: 'Primary font for headings and body text'
+   label: 'Plate (surfaces)',
+   tokens: [
+    { name: 'plate-0', hex: '#22372b', note: 'page' },
+    { name: 'plate-1', hex: '#1b2d23', note: 'raised: rail, sidebars, bars' },
+    { name: 'plate-2', hex: '#2a4335', note: 'panel / input' },
+    { name: 'plate-3', hex: '#33503e', note: 'hover' },
+    { name: 'plate-4', hex: '#4a6a52', note: 'pressed / hairline base' }
+   ]
   },
   {
-   name: 'Code Font',
-   class: 'code-font',
-   sample: 'const hello = "world";',
-   usage: 'IBM Plex Mono for code blocks'
+   label: 'Structure',
+   tokens: [
+    { name: 'line', hex: '#4a6a52b3', note: 'hairlines' },
+    { name: 'line-strong', hex: '#7d9a7f', note: 'input borders · 4.1:1' }
+   ]
   },
   {
-   name: 'Serif',
-   class: 'font-serif',
-   sample: 'Elegant serif typography',
-   usage: 'DM Serif Display for decorative text'
+   label: 'Text on plate',
+   tokens: [
+    { name: 'paper', hex: '#f6efdf', note: '11.1:1' },
+    { name: 'paper-dim', hex: '#cfcdbb', note: '7.9:1' },
+    { name: 'paper-faint', hex: '#a3b48c', note: '5.7:1' }
+   ]
   },
   {
-   name: 'Mono',
-   class: 'font-mono',
-   sample: 'Monospaced text example',
-   usage: 'DM Mono for technical content'
+   label: 'Accent on plate',
+   tokens: [
+    { name: 'accent', hex: '#e0a48f', note: '6.0:1 · petal, lightened' },
+    { name: 'accent-bright', hex: '#ecbcab', note: 'hover' },
+    { name: 'accent-deep', hex: '#c98a74', note: 'pressed' }
+   ]
   },
   {
-   name: 'Clock',
-   class: 'font-clock',
-   sample: '12:34:56',
-   usage: 'Bungee Outline for time displays'
+   label: 'Sheet (chat, slips, cards)',
+   tokens: [
+    { name: 'sheet', hex: '#f6efdf', note: 'paper' },
+    { name: 'sheet-warm', hex: '#f0e5cc', note: 'cards, slips' },
+    { name: 'sheet-deep', hex: '#e6d7b4', note: 'chips, user turns' },
+    { name: 'quill', hex: '#2c2618', note: 'text · 13.1:1 on sheet' },
+    { name: 'quill-soft', hex: '#6b5f45', note: 'secondary · 5.5:1' },
+    { name: 'petal-ink', hex: '#a04534', note: 'primary on sheet · 5.4:1' },
+    { name: 'moss', hex: '#2f4a33', note: 'focus on sheet, stamps · 8.5:1' },
+    { name: 'leaf-soft', hex: '#93a877', note: 'grown leaf, stems' },
+    { name: 'gold-soft', hex: '#cfa955', note: 'bud: unfinished' }
+   ]
   },
-  { name: 'Card', class: 'font-card', sample: 'Card Typography', usage: 'Mina for card headers' }
+  {
+   label: 'Semantic + brand',
+   tokens: [
+    { name: 'success', hex: '#a9c98c', note: '6.9:1' },
+    { name: 'warning', hex: '#dcb860', note: '6.7:1' },
+    { name: 'danger', hex: '#f2937f', note: '5.6:1' },
+    { name: 'info', hex: '#9cc5cf', note: '6.9:1' },
+    { name: 'blurple', hex: '#5865f2', note: 'OAuth button only' }
+   ]
+  }
  ];
 
- const icons = [
+ // ---- Folio specimens: the chat as it will look once connected
+ let chatItems = $state<ChatItem[]>([
+  { kind: 'user', id: 'u1', text: 'Tickets should log to #ticket-logs and close after 3 days without a reply' },
+  {
+   kind: 'steps',
+   id: 's1',
+   seconds: 2.1,
+   steps: [
+    { at: '23:04:02', label: 'Read Ticketing settings' },
+    { at: '23:04:02', label: 'Looked up channel #ticket-logs' },
+    { at: '23:04:03', label: 'Checked permissions in #ticket-logs' },
+    { at: '23:04:04', label: 'Validated with Ayako | Ticketing' }
+   ]
+  },
+  {
+   kind: 'assistant',
+   id: 'a1',
+   at: '23:04',
+   text: 'Three days is 72 hours of silence. Check what I filled in, then review the change.'
+  },
+  {
+   kind: 'form',
+   id: 'f1',
+   title: 'Ticketing · Support',
+   fields: [
+    { name: 'log', label: 'Log channel', value: '#ticket-logs', prefilled: true },
+    { name: 'close', label: 'Close after', value: '3 days', prefilled: true },
+    { name: 'role', label: 'Staff role', value: '@Mods', hint: 'Unchanged.' },
+    { name: 'max', label: 'Open per member', value: '1', hint: 'Unchanged.' }
+   ]
+  },
+  {
+   kind: 'confirm',
+   id: 'c1',
+   title: 'Update ticket system "Support"',
+   rows: [
+    { label: 'Log channel', from: 'None', to: '#ticket-logs' },
+    { label: 'Close after', from: 'Never', to: '3 days without a reply' }
+   ],
+   consequences: [
+    'Ayako | Ticketing posts a transcript in #ticket-logs whenever a ticket closes.',
+    'Tickets without a reply for 3 days are closed.'
+   ],
+   confirmLabel: 'Save changes',
+   state: 'pending'
+  },
+  {
+   kind: 'confirm',
+   id: 'c2',
+   title: 'Update welcome message',
+   rows: [{ label: 'Channel', from: '#general', to: '#welcome' }],
+   consequences: ['New members are greeted in #welcome.'],
+   confirmLabel: 'Save changes',
+   state: 'failed',
+   stamp: 'Ayako cannot send messages in #welcome.'
+  },
+  {
+   kind: 'preview',
+   id: 'p1',
+   channel: '#support',
+   bot: 'Ayako | Ticketing',
+   title: 'Need help?',
+   body: 'Open a ticket and the Mods will be with you.',
+   button: 'Open ticket',
+   posted: false
+  }
+ ]);
+
+ const setConfirm = (id: string, state: 'done' | 'dismissed') => {
+  const item = chatItems.find((i) => i.id === id);
+  if (item?.kind === 'confirm') {
+   item.state = state;
+   item.stamp = 'Saved · 23:06';
+  }
+ };
+
+ const revert = (id: string) => {
+  const item = chatItems.find((i) => i.id === id);
+  if (item?.kind !== 'confirm') return;
+  chatItems.push({
+   ...item,
+   id: `${id}-back`,
+   title: `Change back: ${item.title}`,
+   rows: item.rows.map((r) => ({ ...r, from: r.to, to: r.from })),
+   consequences: ['The previous values apply again.'],
+   confirmLabel: 'Change it back',
+   state: 'pending'
+  });
+ };
+
+ const stemDemo: StemGroup[] = [
+  {
+   label: 'Leaf states',
+   items: [
+    { href: '#folio-grown', label: 'Running', state: 'grown' },
+    { href: '#folio-bud', label: 'Unfinished', state: 'bud' },
+    { href: '#folio-out', label: 'Not set up', state: 'out' },
+    { href: '#folio-node', label: 'State unknown', state: 'node', tag: 'classic' }
+   ]
+  }
+ ];
+
+ const typeScale = [
+  { cls: 'text-xs', px: '12px', use: 'micro-labels, captions' },
+  { cls: 'text-sm', px: '14px', use: 'UI default, labels, rows' },
+  { cls: 'text-base', px: '16px', use: 'body copy' },
+  { cls: 'text-lg', px: '20px', use: 'section headings' },
+  { cls: 'text-xl', px: '25px', use: 'rare emphasis' },
+  { cls: 'text-2xl', px: '31px', use: 'page h1 (font-display)' }
+ ];
+
+ const radii = [
+  { cls: 'rounded-sm', px: '4px', use: 'chips, kbd, swatches' },
+  { cls: 'rounded-md', px: '6px', use: 'buttons, inputs, rows' },
+  { cls: 'rounded-lg', px: '10px', use: 'panels, overlays' },
+  { cls: 'rounded-full', px: '∞', use: 'avatars, ticks' }
+ ];
+
+ const spacingScale = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16];
+
+ const iconList = [
   'i-tabler-layout-dashboard',
   'i-tabler-bell',
   'i-tabler-terminal-2',
@@ -155,1077 +248,694 @@
   'i-tabler-palette',
   'i-tabler-settings',
   'i-tabler-search',
-  'i-tabler-chevron-right',
   'i-tabler-menu-2',
   'i-tabler-x',
   'i-tabler-grid-dots',
   'i-tabler-logout',
   'i-tabler-login',
   'i-tabler-home',
-  'i-tabler-file-text',
   'i-tabler-key',
   'i-tabler-crown',
   'i-tabler-shield-check',
   'i-tabler-users',
   'i-tabler-star',
-  'i-tabler-star-filled',
   'i-tabler-clipboard',
-  'i-tabler-arrow-left',
   'i-tabler-lock',
   'i-tabler-ghost-2',
-  'i-tabler-exclamation-circle',
-  'i-tabler-shield-x',
-  'i-tabler-clock-pause',
-  'i-tabler-server-off',
-  'i-tabler-tool',
   'i-tabler-bug',
   'i-tabler-alert-triangle',
   'i-tabler-info-circle',
-  'i-tabler-coffee',
   'i-tabler-gavel',
   'i-tabler-server-2',
-  'i-tabler-home-2',
-  'i-tabler-chevron-left',
   'i-tabler-chevron-down',
-  'i-tabler-chevron-up',
-  'i-tabler-arrow-up',
-  'i-tabler-heart-filled'
+  'i-tabler-heart',
+  'i-tabler-code',
+  'i-tabler-check',
+  'i-tabler-swords',
+  'i-tabler-device-floppy',
+  'i-tabler-loader-2',
+  'i-tabler-circle-check',
+  'i-tabler-ban',
+  'i-tabler-trophy',
+  'i-tabler-ticket',
+  'i-tabler-clock',
+  'i-tabler-bulb',
+  'i-tabler-hash',
+  'i-tabler-award',
+  'i-tabler-rocket',
+  'i-tabler-gift'
  ];
 
- const errorDefinitions = ERROR_DEFINITIONS;
-
- // Component patterns documentation
- const componentPatterns = [
-  {
-   name: 'Accessibility: Skip Navigation',
-   description: 'Skip link for keyboard users to bypass navigation',
-   example: 'Main layout at top of page',
-   classes: 'skip-link - Hidden until focused with Tab key'
-  },
-  {
-   name: 'Accessibility: Touch Targets',
-   description: 'All interactive elements meet 44x44px minimum size',
-   example: 'Button component XS/SM sizes, Select options',
-   classes: 'min-h-[44px] min-w-[44px]'
-  },
-  {
-   name: 'Accessibility: Focus Indicators',
-   description: 'Visible focus rings with sufficient contrast',
-   example: 'All buttons, inputs, and interactive elements',
-   classes: 'focus:ring-2 focus:ring-primary-500/50 focus:outline-none'
-  },
-  {
-   name: 'Accessibility: ARIA Labels',
-   description: 'Proper ARIA attributes for screen readers',
-   example: 'Select (combobox), Modal (dialog), Options (listbox)',
-   classes: 'role="combobox" aria-expanded aria-controls'
-  },
-  {
-   name: 'Accessibility: ARIA Live Regions',
-   description: 'Screen reader announcements for dynamic content updates',
-   example: 'LiveRegion component, LoadingSpinner, Toast notifications',
-   classes: 'role="status" aria-live="polite" aria-atomic="true"'
-  },
-  {
-   name: 'Accessibility: Roving Tabindex',
-   description: 'Arrow key navigation in lists and menus with active state tracking',
-   example: 'Select Options component with ArrowUp/ArrowDown/Home/End keys',
-   classes: 'aria-activedescendant tabindex="-1" onkeydown handler'
-  },
-  {
-   name: 'Accessibility: Focus Management',
-   description: 'Focus trap for modals and focus restoration utilities',
-   example: 'KeyboardShortcutsModal, Modal component',
-   classes: 'trapFocus, saveFocus, restoreFocus utilities'
-  },
-  {
-   name: 'Accessibility: Keyboard Shortcuts',
-   description: 'Global keyboard shortcuts with visual documentation',
-   example: 'g+d (dashboard), g+r (reminders), ? (help), Escape (close)',
-   classes: 'KeyboardShortcutsModal, handleKeyboardShortcut utility'
-  },
-  {
-   name: 'Accessibility: Form Validation',
-   description: 'Accessible form fields with error announcements and descriptions',
-   example: 'FormField component with aria-invalid and aria-describedby',
-   classes: 'role="alert" aria-invalid aria-describedby'
-  },
-  {
-   name: 'Accessibility: Reduced Motion',
-   description: 'Respects prefers-reduced-motion user preference',
-   example: 'All animations disabled when user requests reduced motion',
-   classes: '@media (prefers-reduced-motion: reduce) - applied globally'
-  },
-  {
-   name: 'Mobile: Drawer Navigation',
-   description: 'Slide-in drawer from left with overlay backdrop on mobile (<1024px)',
-   example: 'NavigationSidebar, GuildSidebar',
-   classes: 'fixed lg:sticky translate-x-0 max-lg:-translate-x-full transition-transform'
-  },
-  {
-   name: 'Mobile: Bottom Sheet Modal',
-   description: 'Modals slide up from bottom on mobile, centered on desktop',
-   example: 'Modal component',
-   classes: 'fixed bottom-0 md:relative rounded-t-3xl md:rounded-2xl'
-  },
-  {
-   name: 'Mobile: Hamburger Menu',
-   description: 'Animated hamburger button for mobile navigation toggle',
-   example: 'MobileMenuButton component',
-   classes: 'lg:hidden p-2 rounded-lg focus-visible-ring'
-  },
-  {
-   name: 'Mobile: Touch Gestures',
-   description: 'Swipe down to close modals, swipe left to close drawers',
-   example: 'Modal swipe-to-close, Drawer swipe-to-close',
-   classes: 'ontouchstart ontouchend - Touch event handlers'
-  },
-  {
-   name: 'Mobile: Overlay Backdrop',
-   description: 'Full-screen backdrop with blur for mobile drawers/modals',
-   example: 'Sidebar overlays, Modal overlays',
-   classes: 'fixed inset-0 bg-black/50 backdrop-blur-sm z-30'
-  },
-  {
-   name: 'Modal Pattern',
-   description: 'Overlay modals with backdrop blur and glass effects',
-   example: 'ServerSelectionModal, KeyboardShortcutsModal',
-   classes: 'fixed inset-0 z-50 bg-black/50 backdrop-blur-sm'
-  },
-  {
-   name: 'Navigation Pattern',
-   description: 'Collapsible sidebar with keyboard shortcuts',
-   example: 'NavigationSidebar',
-   classes: 'flex flex-col h-full transition-all duration-300'
-  },
-  {
-   name: 'Loading States',
-   description: 'Skeleton loaders and spinners for async content',
-   example: 'LoadingSpinner, Skeleton, ProgressIndicator',
-   classes: 'animate-pulse bg-white/10 rounded-lg'
-  },
-  {
-   name: 'Empty States',
-   description: 'Placeholder content when no data is available',
-   example: 'EmptyState component',
-   classes: 'text-center py-12 text-muted-text'
-  },
-  {
-   name: 'Form Controls',
-   description: 'Consistent input styling with validation states',
-   example: 'TextInput, NumberInput, Select, Switch',
-   classes: 'input-base focus:ring-2 focus:ring-primary-500/20'
-  },
-  {
-   name: 'Feedback',
-   description: 'Toast notifications and feedback forms',
-   example: 'NotificationToast, FeedbackForm',
-   classes: 'fixed bottom-4 right-4 animate-slide-up'
-  }
+ const shortcuts = [
+  { keys: ['?'], what: 'Keyboard shortcuts overlay' },
+  { keys: ['Ctrl', 'K'], what: 'Search settings (server pages)' },
+  { keys: ['Ctrl', 'K'], what: 'Server picker' },
+  { keys: ['g', 'd'], what: 'Go to your area' },
+  { keys: ['g', 'r'], what: 'Go to reminders' },
+  { keys: ['g', 's'], what: 'Go to bot settings' },
+  { keys: ['Esc'], what: 'Close any overlay' }
  ];
 
- // Utility classes documentation
- const utilityPatterns = [
-  {
-   category: 'Accessibility',
-   patterns: [
-    { class: 'sr-only', description: 'Hide visually but keep for screen readers' },
-    { class: 'not-sr-only', description: 'Revert sr-only hiding' },
-    { class: 'focus-visible-ring', description: 'Primary focus ring for keyboard navigation' },
-    { class: 'focus-visible-ring-white', description: 'White focus ring for dark backgrounds' },
-    { class: 'min-h-[44px] min-w-[44px]', description: 'Minimum touch target size' }
-   ]
-  },
-  {
-   category: 'Mobile Responsive',
-   patterns: [
-    { class: 'lg:hidden', description: 'Hide on desktop (1024px+), show on mobile/tablet' },
-    { class: 'lg:block', description: 'Show on desktop, hide on mobile/tablet' },
-    { class: 'md:hidden', description: 'Hide on tablet+ (768px+)' },
-    { class: 'sm:grid-cols-2', description: 'Two columns on mobile (640px+)' },
-    { class: 'lg:grid-cols-3', description: 'Three columns on desktop (1024px+)' },
-    { class: 'max-lg:-translate-x-full', description: 'Slide off-screen left on mobile' },
-    { class: 'fixed lg:sticky', description: 'Fixed on mobile, sticky on desktop' },
-    { class: 'rounded-t-3xl md:rounded-2xl', description: 'Top rounded on mobile, all on desktop' }
-   ]
-  },
-  {
-   category: 'Flexbox',
-   patterns: [
-    { class: 'flex-center', description: 'Centers content horizontally and vertically' },
-    { class: 'flex-between', description: 'Space between with center alignment' },
-    { class: 'flex-col-center', description: 'Column layout with centered content' }
-   ]
-  },
-  {
-   category: 'Transitions',
-   patterns: [
-    { class: 'transition-all duration-200', description: 'Standard transition' },
-    { class: 'transition-all duration-300', description: 'Slower transition' },
-    { class: 'hover:scale-105 active:scale-95', description: 'Interactive scaling' }
-   ]
-  },
-  {
-   category: 'Gradients',
-   patterns: [
-    { class: 'bg-gradient-to-r', description: 'Horizontal gradient' },
-    { class: 'bg-gradient-to-br', description: 'Diagonal gradient' },
-    { class: 'bg-clip-text text-transparent', description: 'Gradient text' }
-   ]
-  },
-  {
-   category: 'Borders',
-   patterns: [
-    { class: 'border border-white/10', description: 'Subtle border' },
-    { class: 'border-l-4 border-primary-500', description: 'Accent border' },
-    { class: 'rounded-lg', description: 'Standard border radius' },
-    { class: 'rounded-xl', description: 'Large border radius' },
-    { class: 'rounded-full', description: 'Circular/pill shape' }
-   ]
-  }
+ const toc = [
+  { id: 'folio', label: 'Folio pieces' },
+  { id: 'tokens', label: 'Tokens' },
+  { id: 'typography', label: 'Typography' },
+  { id: 'space-radius', label: 'Space and radius' },
+  { id: 'buttons', label: 'Buttons' },
+  { id: 'badges', label: 'Badges' },
+  { id: 'forms', label: 'Forms' },
+  { id: 'select', label: 'Select' },
+  { id: 'feedback', label: 'Feedback' },
+  { id: 'overlay', label: 'Overlay and tabs' },
+  { id: 'patterns', label: 'Patterns' },
+  { id: 'errors', label: 'Error catalogue' },
+  { id: 'icons', label: 'Icons' },
+  { id: 'motion', label: 'Motion' }
  ];
-
- // State management patterns
- const statePatterns = [
-  {
-   name: 'Loading State',
-   description: 'Shows while data is being fetched',
-   implementation: '$state(true) → LoadingSpinner → $state(false)'
-  },
-  {
-   name: 'Error State',
-   description: 'Displays when an operation fails',
-   implementation: 'try/catch → error boundary → +error.svelte'
-  },
-  {
-   name: 'Empty State',
-   description: 'Shows when no data is available',
-   implementation: 'data.length === 0 → EmptyState component'
-  },
-  {
-   name: 'Success State',
-   description: 'Confirmation after successful action',
-   implementation: 'NotificationToast with success variant'
-  }
- ];
-
- const copyToClipboard = (text: string) => {
-  navigator.clipboard.writeText(text);
- };
-
- const mobilePatterns = [
-  {
-   name: 'Mobile Navigation Drawer',
-   code: `<!-- Mobile drawer with backdrop -->
-{#if isOpen}
- <div
-  class="fixed inset-0 bg-black/50 z-30 lg:hidden backdrop-blur-sm"
-  onclick={() => (isOpen = false)}
-  role="presentation"
- ></div>
-{/if}
-
-<aside class="fixed lg:sticky top-0 h-screen z-40 transition-transform
- {isOpen ? 'translate-x-0' : 'max-lg:-translate-x-full'}">
- <!-- Sidebar content -->
-</aside>`,
-   description: 'Slide-in navigation drawer for mobile with backdrop overlay'
-  },
-  {
-   name: 'Mobile Bottom Sheet Modal',
-   code: `<!-- Bottom sheet modal -->
-<div class="fixed inset-0 z-[9999] flex items-end md:items-center">
- <div class="fixed bottom-0 left-0 right-0 rounded-t-3xl
-  md:relative md:rounded-2xl bg-main-dark">
-  <div class="md:hidden w-12 h-1 bg-white/30 rounded-full mx-auto mt-3"></div>
-  <!-- Modal content -->
- </div>
-</div>`,
-   description: 'Modal that slides from bottom on mobile, centered on desktop'
-  },
-  {
-   name: 'Responsive Grid Layout',
-   code: `<!-- Responsive card grid -->
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
- <!-- Cards stack on mobile, 2 cols on tablet, 3 on desktop -->
-</div>`,
-   description: 'Cards that reflow based on viewport width'
-  },
-  {
-   name: 'Mobile Menu Toggle',
-   code: `<!-- Hamburger menu button -->
-<button class="lg:hidden p-2 rounded-lg focus-visible-ring"
- aria-label={isOpen ? 'Close menu' : 'Open menu'}>
- <div class="w-6 h-5 flex flex-col justify-between">
-  <span class="block h-0.5 w-full bg-main-text transition-all
-   {isOpen ? 'rotate-45 translate-y-2' : ''}"></span>
-  <span class="block h-0.5 w-full bg-main-text transition-opacity
-   {isOpen ? 'opacity-0' : ''}"></span>
-  <span class="block h-0.5 w-full bg-main-text transition-all
-   {isOpen ? '-rotate-45 -translate-y-2' : ''}"></span>
- </div>
-</button>`,
-   description: 'Animated hamburger menu icon with accessibility'
-  }
- ];
-
- let selectedTab = $state<'colors' | 'components' | 'patterns' | 'utilities'>('colors');
 </script>
 
-<div class="p-8">
- <div class="max-w-7xl mx-auto">
-  <!-- Header -->
-  <div class="mb-8">
-   <h1 class="text-4xl font-bold text-white mb-2">Design System Documentation</h1>
-   <p class="text-white/60">
-    Comprehensive reference of all design tokens, components, patterns, and utilities used in the
-    Ayako Dashboard.
-   </p>
-  </div>
+{#snippet tabA()}
+ <p class="text-sm text-paper-dim p-4">Panels stay mounted; type here, switch away, come back.</p>
+{/snippet}
+{#snippet tabB()}
+ <p class="text-sm text-paper-dim p-4">Second panel with a numeric badge on its tab.</p>
+{/snippet}
+{#snippet tabC()}
+ <p class="text-sm text-paper-dim p-4">Third panel. Arrow keys move between tabs.</p>
+{/snippet}
 
-  <!-- Navigation Tabs -->
-  <div class="mb-8 flex gap-2 p-1 bg-white/5 rounded-lg">
-   <button
-    onclick={() => (selectedTab = 'colors')}
-    class={clsx(
-     'px-4 py-2 rounded-lg transition-all duration-200',
-     selectedTab === 'colors'
-      ? 'bg-primary-500 text-white'
-      : 'text-white/60 hover:text-white hover:bg-white/5'
-    )}
-   >
-    Colors
-   </button>
-   <button
-    onclick={() => (selectedTab = 'components')}
-    class={clsx(
-     'px-4 py-2 rounded-lg transition-all duration-200',
-     selectedTab === 'components'
-      ? 'bg-primary-500 text-white'
-      : 'text-white/60 hover:text-white hover:bg-white/5'
-    )}
-   >
-    Components
-   </button>
-   <button
-    onclick={() => (selectedTab = 'patterns')}
-    class={clsx(
-     'px-4 py-2 rounded-lg transition-all duration-200',
-     selectedTab === 'patterns'
-      ? 'bg-primary-500 text-white'
-      : 'text-white/60 hover:text-white hover:bg-white/5'
-    )}
-   >
-    Patterns
-   </button>
-   <button
-    onclick={() => (selectedTab = 'utilities')}
-    class={clsx(
-     'px-4 py-2 rounded-lg transition-all duration-200',
-     selectedTab === 'utilities'
-      ? 'bg-primary-500 text-white'
-      : 'text-white/60 hover:text-white hover:bg-white/5'
-    )}
-   >
-    Utilities
-   </button>
-  </div>
+<svelte:head>
+ <title>Design Check · Ayako Dashboard</title>
+</svelte:head>
 
-  {#if selectedTab === 'colors'}
-   <!-- Color Palette Section -->
-   <section class="space-y-12">
-    <Card
-     title="Color System"
-     description="Complete color palette with hex values and usage guidelines"
-    >
-     {#snippet children()}
-      <!-- Primary Colors -->
-      <div class="mb-8">
-       <h3 class="text-lg font-semibold text-white/80 mb-4">Primary Palette</h3>
-       <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        {#each colors.primary as color}
-         <button onclick={() => copyToClipboard(color.value)} class="group relative">
-          <div
-           class={clsx(
-            color.css,
-            'h-20 rounded-lg border border-white/10',
-            'group-hover:scale-105 transition-transform duration-200'
-           )}
-          ></div>
-          <div class="mt-2">
-           <p class="text-xs text-white/60 font-mono">{color.name}</p>
-           <p class="text-xs text-white/40">{color.value}</p>
-          </div>
-          <div
-           class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-          >
-           <span class="bg-black/80 text-white text-xs px-2 py-1 rounded">Click to copy</span>
-          </div>
-         </button>
-        {/each}
-       </div>
-      </div>
+<div class="p-6 lg:p-10">
+ <div class="max-w-4xl">
+  <p class="section-label mb-2">Dev · Design check</p>
+  <h1 class="font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">
+   Folio, exercised end to end
+  </h1>
+  <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">
+   Every token, component, state and pattern of the design system, live on one page. If a change
+   breaks something visual, it breaks here first. The rules behind it live in DESIGN.md at the
+   root of this app.
+  </p>
 
-      <!-- Neutral Colors -->
-      <div class="mb-8">
-       <h3 class="text-lg font-semibold text-white/80 mb-4">Neutral/Background</h3>
-       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {#each colors.neutral as color}
-         <button onclick={() => copyToClipboard(color.value)} class="group relative">
-          <div
-           class={clsx(
-            color.css,
-            'h-20 rounded-lg border border-white/10',
-            'group-hover:scale-105 transition-transform duration-200'
-           )}
-          ></div>
-          <div class="mt-2">
-           <p class="text-xs text-white/60 font-mono">{color.name}</p>
-           <p class="text-xs text-white/40">{color.value}</p>
-          </div>
-         </button>
-        {/each}
-       </div>
-      </div>
+  <nav aria-label="Page contents" class="mt-8 panel p-5">
+   <h2 class="section-label mb-3">Contents</h2>
+   <ol class="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-1.5">
+    {#each toc as item (item.id)}
+     <li>
+      <a
+       href={`#${item.id}`}
+       class="font-mono text-sm text-paper-dim hover:text-accent transition-colors duration-120 focus-ring rounded-sm"
+      >
+       {item.label}
+      </a>
+     </li>
+    {/each}
+   </ol>
+  </nav>
 
-      <!-- Semantic Colors -->
-      <div class="mb-8">
-       <h3 class="text-lg font-semibold text-white/80 mb-4">Semantic Colors (WCAG AA Compliant)</h3>
-       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {#each colors.semantic as color}
-         <button onclick={() => copyToClipboard(color.value)} class="group relative">
-          <div
-           class={clsx(
-            color.css,
-            'h-20 rounded-lg',
-            'group-hover:scale-105 transition-transform duration-200'
-           )}
-          ></div>
-          <div class="mt-2">
-           <p class="text-xs text-white/60 font-mono">{color.name}</p>
-           <p class="text-xs text-white/40">{color.value}</p>
-          </div>
-         </button>
-        {/each}
-       </div>
-      </div>
+  <div class="space-y-14 mt-14">
+   <!-- FOLIO PIECES -->
+   <section id="folio" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Folio pieces</h2>
+    <h3 class="text-lg font-600 text-paper">Ornaments, slips, stems and the chat sheet</h3>
+    <p class="mt-1 text-sm text-paper-dim max-w-prose">
+     The ornaments are the Website's drawings. The chat below runs on sample payloads with its
+     composer disabled, exactly as it ships until the assistant backend exists.
+    </p>
 
-      <!-- Text Colors -->
-      <div>
-       <h3 class="text-lg font-semibold text-white/80 mb-4">Text Hierarchy</h3>
-       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {#each colors.text as color}
+    <div class="mt-6 flex flex-wrap items-end gap-8 text-paper-faint">
+     <figure class="m-0 grid justify-items-center gap-1"><Bloom size={96} color="var(--accent)" /><figcaption class="section-label">Bloom</figcaption></figure>
+     <figure class="m-0 grid justify-items-center gap-1"><Sprig size={96} /><figcaption class="section-label">Sprig</figcaption></figure>
+     <figure class="m-0 grid justify-items-center gap-1"><Flourish width={180} color="var(--paper-faint)" /><figcaption class="section-label">Flourish</figcaption></figure>
+     <div class="w-60"><StemNav groups={stemDemo} current="#folio-bud" /></div>
+    </div>
+
+    <div class="mt-8 max-w-lg space-y-[-7px]">
+     <div class="slip relative -rotate-[0.55deg] flex items-center gap-4 px-4 py-3.5">
+      <Tape class="-top-2.5 left-9" angle={-4} />
+      <span class="font-display text-lg font-600 w-24">Ticketing</span>
+      <span class="flex-1 text-[0.95rem] text-quill-soft">A slip: unfinished work pinned to the plate.</span>
+      <button type="button" class="btn-quill min-h-8.5 px-3.5 text-sm on-sheet">Open</button>
+     </div>
+     <div class="slip relative rotate-[0.5deg] translate-x-2 flex items-center gap-4 px-4 py-3.5 bg-sheet">
+      <span class="font-display text-lg font-600 w-24">Giveaways</span>
+      <span class="flex-1 text-[0.95rem] text-quill-soft">Slips overlap and alternate their tilt.</span>
+      <button type="button" class="btn-petal min-h-8.5 px-3.5 text-sm on-sheet">Primary</button>
+     </div>
+    </div>
+
+    <div class="mt-10 h-[44rem] w-full max-w-md lg:ml-6 border border-line">
+     <ChatSheet
+      title="Specimen server"
+      items={chatItems}
+      onconfirm={(id) => setConfirm(id, 'done')}
+      ondismiss={(id) => setConfirm(id, 'dismissed')}
+      onrevert={revert}
+     />
+    </div>
+   </section>
+
+   <!-- TOKENS -->
+   <section id="tokens" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Tokens</h2>
+    <h3 class="text-lg font-600 text-paper">Color</h3>
+    <p class="mt-1 text-sm text-paper-dim max-w-prose">
+     Click a swatch to copy its hex value. Contrast ratios are against plate-0.
+    </p>
+    {#each tokenGroups as group (group.label)}
+     <div class="mt-5">
+      <h4 class="section-label mb-2">{group.label}</h4>
+      <ul class="panel divide-y divide-line">
+       {#each group.tokens as token (token.name)}
+        <li>
          <button
-          onclick={() => copyToClipboard(color.value)}
-          class="group relative bg-main-dark rounded-lg p-4 border border-white/10 hover:border-white/20 transition-all"
-         >
-          <p class={clsx(color.css, 'text-lg font-medium mb-2')}>Sample Text</p>
-          <p class="text-xs text-white/60 font-mono">{color.name}</p>
-          <p class="text-xs text-white/40">{color.value}</p>
-         </button>
-        {/each}
-       </div>
-      </div>
-     {/snippet}
-    </Card>
-
-    <Card
-     title="Error Responses"
-     description="Standard HTTP error templates used across the dashboard"
-    >
-     {#snippet children()}
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-       {#each errorDefinitions as definition}
-        <div
-         class="relative p-4 rounded-xl bg-gradient-to-br from-white/[0.08] to-white/[0.02] border border-white/10 overflow-hidden"
-        >
-         <div
-          class={clsx(
-           'absolute inset-0 opacity-10 pointer-events-none',
-           'bg-gradient-to-br',
-           definition.bgGradient
-          )}
-         ></div>
-         <div class="relative z-10 space-y-3">
-          <div class="flex items-center gap-3">
-           <span class={clsx('text-2xl', definition.color, definition.icon)}></span>
-           <div>
-            <p class={clsx('text-sm font-semibold uppercase tracking-wide', definition.color)}>
-             {definition.code}
-            </p>
-            <p class="text-white text-base font-medium">{definition.title}</p>
-           </div>
-          </div>
-          <p class="text-white/50 text-sm leading-relaxed">{definition.description}</p>
-          <ul class="space-y-1 text-xs text-white/40">
-           {#each definition.suggestions as suggestion}
-            <li class="flex items-center gap-2">
-             <span class="i-tabler-arrow-right text-primary-400"></span>
-             <span>{suggestion}</span>
-            </li>
-           {/each}
-          </ul>
-         </div>
-        </div>
-       {/each}
-      </div>
-     {/snippet}
-    </Card>
-   </section>
-  {/if}
-
-  {#if selectedTab === 'components'}
-   <!-- Components Section -->
-   <section class="space-y-8">
-    <!-- Button Components -->
-    <Card title="Button System" description="All button variants with hover and active states">
-     {#snippet children()}
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-       {#each buttonVariants as variant}
-        <div
-         class="p-4 rounded-lg bg-white/5 border border-white/10 flex justify-between items-center"
-        >
-         <button class={variant.class}>
-          {variant.name}
-         </button>
-         <code class="text-xs text-white/40 font-mono ml-2">{variant.class}</code>
-        </div>
-       {/each}
-      </div>
-
-      <!-- Button Sizes -->
-      <div class="mt-8">
-       <h4 class="text-white/80 mb-4">Size Variants</h4>
-       <div class="flex gap-4 items-center">
-        <Button size="xs">Extra Small</Button>
-        <Button size="sm">Small</Button>
-        <Button size="md">Medium</Button>
-        <Button size="lg">Large</Button>
-       </div>
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Badge Component -->
-    <Card title="Badge Component" description="Status indicators and labels">
-     {#snippet children()}
-      <div class="flex flex-wrap gap-3">
-       <Badge text="Primary" variant="primary" />
-       <Badge text="Success" variant="success" />
-       <Badge text="Danger" variant="danger" />
-       <Badge text="Warning" variant="warning" />
-       <Badge text="Info" variant="info" />
-       <Badge text="Neutral" variant="neutral" />
-      </div>
-      <div class="mt-4 flex flex-wrap gap-3">
-       <Badge text="With Icon" variant="primary" icon="i-tabler-star" />
-       <Badge text="Gradient" variant="success" gradient />
-       <Badge text="Rounded" variant="info" rounded />
-       <Badge text="Animated" variant="danger" animated />
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Card Variants -->
-    <Card title="Card Components" description="Different card styles for content containers">
-     {#snippet children()}
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-       <Card variant="default" title="Default Card" description="Standard card with border">
-        {#snippet children()}
-         <p class="text-white/60">Card content goes here</p>
-        {/snippet}
-       </Card>
-
-       <Card variant="glass" title="Glass Card" description="With glass morphism effect">
-        {#snippet children()}
-         <p class="text-white/60">Transparent background with blur</p>
-        {/snippet}
-       </Card>
-
-       <Card variant="gradient" title="Gradient Card" description="Subtle gradient background">
-        {#snippet children()}
-         <p class="text-white/60">Gradient from dark to darker</p>
-        {/snippet}
-       </Card>
-
-       <Card variant="outlined" title="Outlined Card" description="Border only, no background">
-        {#snippet children()}
-         <p class="text-white/60">Minimal outlined style</p>
-        {/snippet}
-       </Card>
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Form Controls -->
-    <Card title="Form Controls" description="Input fields and interactive elements">
-     {#snippet children()}
-      <div class="space-y-6 max-w-md">
-       <div>
-        <label for="designs-text-input" class="block text-sm text-white/60 mb-2">Text Input</label>
-        <input id="designs-text-input" type="text" class="input-base" placeholder="Enter text..." />
-       </div>
-
-       <div>
-        <label for="designs-glass-input" class="block text-sm text-white/60 mb-2">Glass Input</label
-        >
-        <input
-         id="designs-glass-input"
-         type="text"
-         class="input-glass"
-         placeholder="Glass style input..."
-        />
-       </div>
-
-       <div>
-        <label for="designs-feature-toggle" class="block text-sm text-white/60 mb-2"
-         >Switch Toggle</label
-        >
-        <Switch name="designs-feature-toggle" title="Enable notifications" />
-       </div>
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Multi-Instance Settings -->
-    <Card
-     title="Multi-Instance Settings"
-     description="Component for managing multiple instances of a setting with add/edit/delete functionality"
-    >
-     {#snippet children()}
-      <div class="space-y-6">
-       <div>
-        <h4 class="text-white/80 font-medium mb-3">MultiInstanceSetting Component</h4>
-        <p class="text-sm text-white/60 mb-4">
-         Allows users to create, edit, and delete multiple instances of a setting. Each instance has
-         all the fields defined in the setting template.
-        </p>
-        <div class="bg-main-darker p-4 rounded-lg">
-         <MultiInstanceSetting
-          setting={{
-           id: 'example-multi',
-           name: 'Example Multi Setting',
-           description: 'This is an example of a multi-instance setting',
-           category: 'General',
-           isMulti: true,
-           fields: [
-            { name: 'Label', type: 'string' as const, description: 'Display label' },
-            { name: 'Value', type: 'string' as const, description: 'Configuration value' }
-           ]
-          }}
-          guildId="example-guild"
-         />
-        </div>
-        <div class="mt-4 p-4 rounded-lg bg-black/40">
-         <p class="text-xs text-white/60 mb-2">Usage:</p>
-         <pre class="text-xs text-primary-300 font-mono"><code
-           >&lt;MultiInstanceSetting setting=&#123;setting&#125; guildId=&#123;guildId&#125; /&gt;</code
-          ></pre>
-         <p class="text-xs text-white/60 mt-3 mb-1">Props:</p>
-         <ul class="text-xs text-white/50 space-y-1 ml-4">
-          <li>
-           • <code class="text-primary-400">setting</code>: GETBotSettings[0] - Setting definition
-          </li>
-          <li>• <code class="text-primary-400">guildId</code>: string - Guild ID for API calls</li>
-         </ul>
-         <p class="text-xs text-white/60 mt-3 mb-1">Features:</p>
-         <ul class="text-xs text-white/50 space-y-1 ml-4">
-          <li>• Add new instances with form validation</li>
-          <li>• Edit existing instances inline</li>
-          <li>• Delete with confirmation and 5-second undo</li>
-          <li>• Empty state with helpful messaging</li>
-          <li>• Toast notifications for user feedback</li>
-          <li>• Keyboard accessible</li>
-         </ul>
-        </div>
-       </div>
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Accessibility Components -->
-    <Card title="Accessibility Components" description="Phase 3 enhanced accessibility features">
-     {#snippet children()}
-      <div class="space-y-6">
-       <!-- FormField with Validation -->
-       <div>
-        <h4 class="text-white/80 font-medium mb-3">FormField Component</h4>
-        <FormField
-         label="Email Address"
-         id="email-example"
-         required
-         description="We'll never share your email with anyone else."
-         error={formError}
-        >
-         <input
-          id="email-example"
-          type="email"
-          class="input-base w-full"
-          placeholder="name@example.com"
-          onblur={(e) => {
-           const value = e.currentTarget.value;
-           if (value && !value.includes('@')) {
-            formError = 'Please enter a valid email address';
-           } else {
-            formError = '';
-           }
-          }}
-         />
-        </FormField>
-       </div>
-
-       <!-- LoadingSpinner with Announcements -->
-       <div>
-        <h4 class="text-white/80 font-medium mb-3">Loading Spinner (with ARIA)</h4>
-        <div class="flex gap-4 items-center">
-         <LoadingSpinner size="sm" variant="default" label="Loading content..." />
-         <LoadingSpinner size="md" variant="ring" label="Processing..." />
-         <LoadingSpinner size="lg" variant="dots" label="Please wait..." />
-        </div>
-       </div>
-
-       <!-- Toast Notifications -->
-       <div>
-        <h4 class="text-white/80 font-medium mb-3">Toast Notifications</h4>
-        <div class="flex gap-2 flex-wrap">
-         <Button
-          variant="success"
-          size="sm"
-          onclick={() => {
-           toastMessage = 'Successfully saved changes!';
-           showToastExample = true;
-          }}
-         >
-          Show Success
-         </Button>
-         <Button
-          variant="danger"
-          size="sm"
-          onclick={() => {
-           toastMessage = 'An error occurred. Please try again.';
-           showToastExample = true;
-          }}
-         >
-          Show Error
-         </Button>
-         <Button
-          variant="info"
-          size="sm"
-          onclick={() => {
-           toastMessage = 'New message received';
-           showToastExample = true;
-          }}
-         >
-          Show Info
-         </Button>
-        </div>
-        {#if showToastExample}
-         <div class="mt-4 relative">
-          <Toast
-           message={toastMessage}
-           type={toastMessage.includes('error')
-            ? 'error'
-            : toastMessage.includes('success')
-              ? 'success'
-              : 'info'}
-           onClose={() => (showToastExample = false)}
-          />
-         </div>
-        {/if}
-       </div>
-
-       <!-- ARIA Live Regions -->
-       <div>
-        <h4 class="text-white/80 font-medium mb-3">ARIA Live Region</h4>
-        <Button
-         variant="primary"
-         size="sm"
-         onclick={() => {
-          liveRegionMessage = `Update announced at ${new Date().toLocaleTimeString()}`;
-          setTimeout(() => (liveRegionMessage = ''), 3000);
-         }}
-        >
-         Trigger Announcement
-        </Button>
-        <LiveRegion message={liveRegionMessage} />
-        {#if liveRegionMessage}
-         <p class="text-sm text-alt-text mt-2">Screen reader announced: "{liveRegionMessage}"</p>
-        {/if}
-       </div>
-
-       <!-- Keyboard Shortcuts Info -->
-       <div>
-        <h4 class="text-white/80 font-medium mb-3">Keyboard Shortcuts</h4>
-        <div class="bg-main-darker p-4 rounded-lg space-y-2">
-         <p class="text-sm text-alt-text">Try these shortcuts:</p>
-         <ul class="text-sm text-white/60 space-y-1">
-          <li><kbd class="px-2 py-1 bg-main-dark rounded text-xs">?</kbd> - Show shortcuts help</li>
-          <li>
-           <kbd class="px-2 py-1 bg-main-dark rounded text-xs">g</kbd> +
-           <kbd class="px-2 py-1 bg-main-dark rounded text-xs">d</kbd> - Go to dashboard
-          </li>
-          <li>
-           <kbd class="px-2 py-1 bg-main-dark rounded text-xs">g</kbd> +
-           <kbd class="px-2 py-1 bg-main-dark rounded text-xs">r</kbd> - Go to reminders
-          </li>
-          <li><kbd class="px-2 py-1 bg-main-dark rounded text-xs">Escape</kbd> - Close modals</li>
-         </ul>
-        </div>
-       </div>
-      </div>
-     {/snippet}
-    </Card>
-   </section>
-  {/if}
-
-  {#if selectedTab === 'patterns'}
-   <!-- Design Patterns Section -->
-   <section class="space-y-8">
-    <!-- Mobile Patterns -->
-    <Card
-     title="Mobile Responsive Patterns"
-     description="Mobile-first responsive design patterns with code examples"
-    >
-     {#snippet children()}
-      <div class="space-y-6">
-       {#each mobilePatterns as pattern}
-        <div class="p-6 rounded-lg bg-white/5 border border-white/10">
-         <h4 class="text-lg font-semibold text-white mb-2">{pattern.name}</h4>
-         <p class="text-sm text-white/60 mb-4">{pattern.description}</p>
-         <div class="bg-black/40 rounded-lg p-4 overflow-x-auto">
-          <pre class="text-xs text-primary-300 font-mono"><code>{pattern.code}</code></pre>
-         </div>
-        </div>
-       {/each}
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Component Patterns -->
-    <Card title="Component Patterns" description="Reusable UI patterns and their implementations">
-     {#snippet children()}
-      <div class="space-y-4">
-       {#each componentPatterns as pattern}
-        <div class="p-6 rounded-lg bg-white/5 border border-white/10">
-         <h4 class="text-lg font-semibold text-white mb-2">{pattern.name}</h4>
-         <p class="text-sm text-white/60 mb-3">{pattern.description}</p>
-         <div class="flex flex-wrap gap-2 mb-3">
-          <Badge text="Example" variant="info" size="xs" />
-          <span class="text-xs text-white/40">{pattern.example}</span>
-         </div>
-         <code class="text-xs text-primary-400 font-mono block p-2 bg-black/30 rounded">
-          {pattern.classes}
-         </code>
-        </div>
-       {/each}
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- State Management -->
-    <Card
-     title="State Management Patterns"
-     description="Common application states and their handling"
-    >
-     {#snippet children()}
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-       {#each statePatterns as state}
-        <div class="p-4 rounded-lg bg-white/5 border border-white/10">
-         <h4 class="font-semibold text-white mb-2">{state.name}</h4>
-         <p class="text-sm text-white/60 mb-3">{state.description}</p>
-         <code class="text-xs text-primary-400 font-mono">
-          {state.implementation}
-         </code>
-        </div>
-       {/each}
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Glass Effects -->
-    <Card title="Glass Morphism" description="Different glass effect intensities">
-     {#snippet children()}
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-       {#each glassEffects as effect}
-        <div class={clsx(effect.class, 'p-6 relative')}>
-         <h3 class="text-lg font-semibold text-white mb-2">{effect.name}</h3>
-         <p class="text-sm text-white/60 mb-4">{effect.description}</p>
-         <code class="text-xs text-white/40 font-mono">{effect.class}</code>
-        </div>
-       {/each}
-      </div>
-     {/snippet}
-    </Card>
-   </section>
-  {/if}
-
-  {#if selectedTab === 'utilities'}
-   <!-- Utilities Section -->
-   <section class="space-y-8">
-    <!-- Typography -->
-    <Card title="Typography System" description="Font families and their use cases">
-     {#snippet children()}
-      <div class="space-y-4">
-       {#each fonts as font}
-        <div class="p-6 rounded-lg bg-white/5 border border-white/10">
-         <div class="flex justify-between items-start">
-          <div class="flex-1">
-           <p class="text-sm text-white/60 mb-2">{font.name}</p>
-           <p class={clsx(font.class, 'text-2xl text-white mb-2')}>{font.sample}</p>
-           <p class="text-xs text-white/40">{font.usage}</p>
-          </div>
-          <button
-           onclick={() => copyToClipboard(font.class)}
-           class="px-3 py-1 rounded bg-white/5 hover:bg-white/10 text-white/60 text-xs transition-colors"
-          >
-           Copy class
-          </button>
-         </div>
-        </div>
-       {/each}
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Utility Classes -->
-    <Card title="Utility Classes" description="Common utility patterns for rapid development">
-     {#snippet children()}
-      <div class="space-y-6">
-       {#each utilityPatterns as category}
-        <div>
-         <h4 class="text-lg font-semibold text-white mb-4">{category.category}</h4>
-         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {#each category.patterns as pattern}
-           <div class="flex justify-between items-center p-3 rounded-lg bg-white/5">
-            <code class="text-sm text-primary-400 font-mono">{pattern.class}</code>
-            <span class="text-xs text-white/60">{pattern.description}</span>
-           </div>
-          {/each}
-         </div>
-        </div>
-       {/each}
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Shadows -->
-    <Card title="Shadow Effects" description="Elevation and depth through shadows">
-     {#snippet children()}
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-       {#each shadows as shadow}
-        <div class={clsx('bg-main-dark rounded-lg p-6 border border-white/10', shadow.class)}>
-         <p class="text-white font-medium mb-2">{shadow.name}</p>
-         <code class="text-xs text-white/40 font-mono">{shadow.class}</code>
-        </div>
-       {/each}
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Icons -->
-    <Card title="Icon Library" description="Tabler icons used throughout the application">
-     {#snippet children()}
-      <div class="p-6 rounded-lg bg-white/5 border border-white/10">
-       <div class="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-4">
-        {#each icons as icon}
-         <button
-          onclick={() => copyToClipboard(icon)}
-          class="group flex flex-col items-center justify-center p-4 rounded-lg hover:bg-white/5 transition-colors"
-          title={icon}
+          onclick={() => copy(token.name, token.hex)}
+          class="w-full flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-plate-3 transition-colors duration-120 focus-ring text-left"
+          aria-label={`Copy ${token.name} (${token.hex})`}
          >
           <span
-           class={clsx(icon, 'text-2xl text-white/80 group-hover:text-white transition-colors')}
+           class="w-8 h-8 rounded-sm border border-line shrink-0"
+           style={`background:${token.hex}`}
+           aria-hidden="true"
           ></span>
-          <span class="text-xs text-white/40 mt-2 font-mono truncate w-full text-center">
-           {icon.split('-').slice(-1)[0]}
+          <code class="font-mono text-sm text-paper w-32 shrink-0">{token.name}</code>
+          <code class="font-mono text-xs text-paper-faint w-24 shrink-0">{token.hex}</code>
+          <span class="text-sm text-paper-dim flex-1">{token.note}</span>
+          <span
+           class="font-mono text-xs shrink-0 transition-colors duration-120"
+           class:text-success={copiedKey === token.name}
+           class:text-paper-faint={copiedKey !== token.name}
+           aria-live="polite"
+          >
+           {copiedKey === token.name ? 'copied' : 'copy'}
           </span>
          </button>
-        {/each}
-       </div>
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Spacing Scale -->
-    <Card title="Spacing System" description="Consistent spacing scale based on 4px units">
-     {#snippet children()}
-      <div class="space-y-2">
-       {#each [0, 1, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 56, 64] as size}
-        <div class="flex items-center gap-4">
-         <span class="text-xs text-white/40 font-mono w-12">{size}</span>
-         <div class="bg-primary-500 h-8" style="width: {size * 4}px"></div>
-         <span class="text-xs text-white/60">{size * 4}px / {size}rem</span>
-        </div>
+        </li>
        {/each}
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Animations -->
-    <Card title="Animation Classes" description="Predefined animations for interactive elements">
-     {#snippet children()}
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
-       <div class="glass-panel text-center">
-        <div class="animate-fade-in mb-4">
-         <span class="i-tabler-star-filled text-4xl text-yellow-400"></span>
-        </div>
-        <p class="text-white">Fade In</p>
-        <code class="text-xs text-white/40 font-mono">animate-fade-in</code>
-       </div>
-       <div class="glass-panel text-center">
-        <div class="animate-slide-up mb-4">
-         <span class="i-tabler-arrow-up text-4xl text-blue-400"></span>
-        </div>
-        <p class="text-white">Slide Up</p>
-        <code class="text-xs text-white/40 font-mono">animate-slide-up</code>
-       </div>
-       <div class="glass-panel text-center">
-        <div class="animate-pulse-soft mb-4">
-         <span class="i-tabler-heart-filled text-4xl text-red-400"></span>
-        </div>
-        <p class="text-white">Pulse Soft</p>
-        <code class="text-xs text-white/40 font-mono">animate-pulse-soft</code>
-       </div>
-      </div>
-     {/snippet}
-    </Card>
-
-    <!-- Breakpoints -->
-    <Card title="Responsive Breakpoints" description="Tailwind-based responsive design breakpoints">
-     {#snippet children()}
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-       {#each [{ name: 'xs', size: '475px', usage: 'Small mobile' }, { name: 'sm', size: '640px', usage: 'Mobile' }, { name: 'md', size: '768px', usage: 'Tablet' }, { name: 'lg', size: '1024px', usage: 'Desktop' }, { name: 'xl', size: '1280px', usage: 'Large desktop' }, { name: '2xl', size: '1536px', usage: 'Extra large' }] as breakpoint}
-        <div class="text-center p-4 rounded-lg bg-white/5">
-         <p class="text-lg font-bold text-white">{breakpoint.name}:</p>
-         <p class="text-sm text-white/60">{breakpoint.size}</p>
-         <p class="text-xs text-white/40 mt-1">{breakpoint.usage}</p>
-        </div>
-       {/each}
-      </div>
-     {/snippet}
-    </Card>
+      </ul>
+     </div>
+    {/each}
    </section>
-  {/if}
 
-  <!-- Footer -->
-  <div class="mt-16 p-6 rounded-lg bg-white/5 border border-white/10">
-   <div class="flex items-start gap-3">
-    <span class="i-tabler-info-circle text-primary-400 text-lg flex-shrink-0 mt-0.5"></span>
-    <div class="text-sm text-white/60">
-     <p class="mb-2">
-      <strong class="text-white">Living Documentation:</strong> This page automatically reflects the
-      current state of the design system.
-     </p>
-     <p class="mb-2">
-      All components, patterns, and utilities shown here are actively used in production. Changes to
-      the design system should be documented here.
-     </p>
-     <p>
-      <strong class="text-white">Usage:</strong> Click on any color or class name to copy it to your
-      clipboard for quick implementation.
+   <!-- TYPOGRAPHY -->
+   <section id="typography" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Typography</h2>
+    <h3 class="text-lg font-600 text-paper">Three faces, three jobs</h3>
+    <div class="mt-5 panel divide-y divide-line">
+     <div class="px-5 py-4">
+      <p class="font-display font-600 text-2xl tracking-tight text-paper">Fraunces 600</p>
+      <p class="mt-1 font-mono text-xs text-paper-faint">
+       font-display · headings, names, buttons. Italic for the state sentence
+      </p>
+     </div>
+     <div class="px-5 py-4">
+      <p class="text-base text-paper">
+       Spectral carries every sentence and label, as on the Website.
+      </p>
+      <p class="mt-1 font-mono text-xs text-paper-faint">
+       font-sans · 400 body, 500 labels, 600 headings
+      </p>
+     </div>
+     <div class="px-5 py-4">
+      <p class="font-mono text-sm text-paper">IBM Plex Mono · IDs, tokens, 2026-11-30T21:14Z, kbd</p>
+      <p class="mt-1 font-mono text-xs text-paper-faint">
+       font-mono · plus the uppercase section-label signature
+      </p>
+     </div>
+    </div>
+
+    <div class="mt-5 panel divide-y divide-line">
+     {#each typeScale as step (step.cls)}
+      <div class="flex items-baseline gap-5 px-5 py-3">
+       <code class="font-mono text-xs text-paper-faint w-20 shrink-0">{step.cls}</code>
+       <code class="font-mono text-xs text-paper-faint w-12 shrink-0">{step.px}</code>
+       <span class={[step.cls, 'text-paper truncate']}>Pressed, not printed</span>
+       <span class="text-xs text-paper-faint ml-auto shrink-0 hidden sm:block">{step.use}</span>
+      </div>
+     {/each}
+    </div>
+   </section>
+
+   <!-- SPACE / RADIUS -->
+   <section id="space-radius" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Space and radius</h2>
+    <h3 class="text-lg font-600 text-paper">The scale</h3>
+    <div class="mt-5 panel p-5">
+     <ul class="space-y-1.5">
+      {#each spacingScale as n (n)}
+       <li class="flex items-center gap-4">
+        <code class="font-mono text-xs text-paper-faint w-16 shrink-0">{n} · {n * 4}px</code>
+        <span class="h-2 bg-accent/40 rounded-sm" style={`width:${n * 4}px`} aria-hidden="true"
+        ></span>
+       </li>
+      {/each}
+     </ul>
+     <p class="mt-4 font-mono text-xs text-paper-faint">1 unit = 4px = 0.25rem</p>
+    </div>
+    <div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
+     {#each radii as r (r.cls)}
+      <div class="panel-2 p-4 flex flex-col items-start gap-2.5">
+       <span class={['w-12 h-12 bg-plate-4 border border-line-strong', r.cls]} aria-hidden="true"
+       ></span>
+       <div>
+        <code class="font-mono text-xs text-paper">{r.cls}</code>
+        <p class="text-xs text-paper-faint mt-0.5">{r.px} · {r.use}</p>
+       </div>
+      </div>
+     {/each}
+    </div>
+   </section>
+
+   <!-- BUTTONS -->
+   <section id="buttons" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Buttons</h2>
+    <h3 class="text-lg font-600 text-paper">One primary per region</h3>
+    <div class="mt-5 panel p-5 space-y-6">
+     <div>
+      <h4 class="section-label mb-3">Shortcut classes</h4>
+      <div class="flex flex-wrap items-center gap-3">
+       <button class="btn-primary h-9 px-4 text-sm">btn-primary</button>
+       <button class="btn-secondary h-9 px-4 text-sm">btn-secondary</button>
+       <button class="btn-ghost h-9 px-4 text-sm">btn-ghost</button>
+       <button class="btn-danger-quiet h-9 px-4 text-sm">btn-danger-quiet</button>
+       <button class="btn-danger-solid h-9 px-4 text-sm">btn-danger-solid</button>
+       <button class="btn-link text-sm">btn-link</button>
+      </div>
+     </div>
+     <div>
+      <h4 class="section-label mb-3">Component sizes</h4>
+      <div class="flex flex-wrap items-center gap-3">
+       <Button size="xs">Extra small</Button>
+       <Button size="sm">Small</Button>
+       <Button size="md">Medium</Button>
+       <Button size="lg">Large</Button>
+      </div>
+     </div>
+     <div>
+      <h4 class="section-label mb-3">States</h4>
+      <div class="flex flex-wrap items-center gap-3">
+       <Button loading>Saving</Button>
+       <Button disabled>Disabled</Button>
+       <Button variant="secondary" iconLeft="i-tabler-device-floppy">With icon</Button>
+       <Button variant="danger" outlined>Delete instance</Button>
+      </div>
+     </div>
+    </div>
+   </section>
+
+   <!-- BADGES -->
+   <section id="badges" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Badges</h2>
+    <h3 class="text-lg font-600 text-paper">Status, never decoration</h3>
+    <div class="mt-5 panel p-5 flex flex-wrap items-center gap-3">
+     <Badge text="primary" variant="primary" />
+     <Badge text="success" variant="success" />
+     <Badge text="danger" variant="danger" />
+     <Badge text="warning" variant="warning" />
+     <Badge text="info" variant="info" />
+     <Badge text="neutral" variant="neutral" />
+     <Badge text="with icon" variant="primary" icon="i-tabler-star" />
+     <Badge text="pill" variant="neutral" rounded />
+    </div>
+   </section>
+
+   <!-- FORMS -->
+   <section id="forms" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Forms</h2>
+    <h3 class="text-lg font-600 text-paper">Labels above, validation below</h3>
+    <div class="mt-5 panel p-5 space-y-7 max-w-lg">
+     <TextInput label="Plain text" id="dc-text" bind:value={textValue} />
+     <TextInput label="With a limit" id="dc-limited" maxLen={40} bind:value={limitedValue} />
+     <FormField
+      label="Email"
+      id="dc-email"
+      error={emailError}
+      required
+      description="Blur with an invalid address to trigger the error."
+     >
+      <input
+       id="dc-email"
+       type="email"
+       class="input-base"
+       onblur={(e) => {
+        const v = (e.target as HTMLInputElement).value;
+        emailError = v && !v.includes('@') ? 'That does not look like an email address.' : '';
+       }}
+      />
+     </FormField>
+     <div class="space-y-4">
+      <Switch name="dc-switch-md" title="Default switch" bind:checked={switchOn} />
+      <Switch name="dc-switch-sm" title="Small switch" size="sm" bind:checked={switchSmall} />
+      <Switch name="dc-switch-dis" title="Disabled switch" disabled bind:checked={switchDisabled} />
+     </div>
+    </div>
+   </section>
+
+   <!-- SELECT -->
+   <section id="select" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Select</h2>
+    <h3 class="text-lg font-600 text-paper">Batch commit on close</h3>
+    <div class="mt-5 panel p-5 grid grid-cols-1 sm:grid-cols-2 gap-6">
+     <div>
+      <h4 class="section-label mb-2">Single</h4>
+      <Select
+       type="string"
+       id="dc-select-single"
+       label="Pick one"
+       options={['Warn', 'Timeout', 'Kick', 'Ban']}
+       maxOpts={1}
+       minOpts={0}
+       bind:selectedOptions={selectSingle}
+      />
+     </div>
+     <div>
+      <h4 class="section-label mb-2">Multi + display encoding</h4>
+      <Select
+       type="string"
+       id="dc-select-multi"
+       label="Pick several"
+       options={['1|||Monday', '2|||Tuesday', '3|||Wednesday', '4|||Thursday', '5|||Friday']}
+       maxOpts={5}
+       minOpts={0}
+       bind:selectedOptions={selectMulti}
+      />
+     </div>
+    </div>
+   </section>
+
+   <!-- FEEDBACK -->
+   <section id="feedback" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Feedback</h2>
+    <h3 class="text-lg font-600 text-paper">Nothing ends silently</h3>
+    <div class="mt-5 panel p-5 space-y-6">
+     <div>
+      <h4 class="section-label mb-3">Toasts</h4>
+      <div class="flex flex-wrap gap-3">
+       <Button variant="secondary" size="sm" onclick={() => showToast('success', 'Settings saved.')}>
+        Success toast
+       </Button>
+       <Button
+        variant="secondary"
+        size="sm"
+        onclick={() => showToast('error', 'Could not reach the API.')}
+       >
+        Error toast
+       </Button>
+       <Button variant="secondary" size="sm" onclick={() => showToast('info', 'Sync scheduled.')}>
+        Info toast
+       </Button>
+      </div>
+     </div>
+     <div>
+      <h4 class="section-label mb-3">Live region (screen readers)</h4>
+      <div class="flex items-center gap-4">
+       <Button variant="secondary" size="sm" onclick={announce}>Trigger announcement</Button>
+       {#if liveMessage}
+        <span class="font-mono text-xs text-paper-faint">{liveMessage}</span>
+       {/if}
+      </div>
+      <LiveRegion message={liveMessage} />
+     </div>
+     <div>
+      <h4 class="section-label mb-3">Spinners</h4>
+      <div class="flex items-center gap-6">
+       <LoadingSpinner size="sm" label="Loading content" />
+       <LoadingSpinner size="md" variant="ring" label="Processing" />
+       <LoadingSpinner size="lg" variant="dots" label="Please wait" />
+      </div>
+     </div>
+     <div>
+      <h4 class="section-label mb-3">Progress</h4>
+      <div class="space-y-4 max-w-sm">
+       <ProgressIndicator value={progressDemo} showLabel label="Determinate" />
+       <ProgressIndicator indeterminate label="Indeterminate" />
+       <div class="flex gap-2">
+        <Button
+         variant="ghost"
+         size="xs"
+         onclick={() => (progressDemo = Math.max(0, progressDemo - 12))}
+        >
+         Less
+        </Button>
+        <Button
+         variant="ghost"
+         size="xs"
+         onclick={() => (progressDemo = Math.min(100, progressDemo + 12))}
+        >
+         More
+        </Button>
+       </div>
+      </div>
+     </div>
+     <div>
+      <h4 class="section-label mb-3">Skeletons</h4>
+      <div class="space-y-2 max-w-sm">
+       <Skeleton variant="text" lines={3} />
+       <div class="flex items-center gap-3">
+        <Skeleton variant="circular" width="36px" />
+        <Skeleton variant="rectangular" width="100%" height="36px" />
+       </div>
+      </div>
+     </div>
+     <div>
+      <h4 class="section-label mb-3">Empty state</h4>
+      <EmptyState
+       icon="i-tabler-bell"
+       title="No reminders yet"
+       description="Reminders you create appear here."
+       actionLabel="Create reminder"
+       onAction={() => showToast('info', 'This is where the action would run.')}
+      />
+     </div>
+    </div>
+   </section>
+
+   <!-- OVERLAY + TABS -->
+   <section id="overlay" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Overlay and tabs</h2>
+    <h3 class="text-lg font-600 text-paper">Transient surfaces</h3>
+    <div class="mt-5 panel p-5 space-y-6">
+     <div>
+      <h4 class="section-label mb-3">Modal (last resort)</h4>
+      <Button variant="secondary" size="sm" onclick={() => (showModal = true)}>Open modal</Button>
+     </div>
+     <div>
+      <h4 class="section-label mb-3">Tabs · segmented</h4>
+      <Tabs
+       tabs={[
+        { id: 'tab-a', label: 'Overview', content: tabA },
+        { id: 'tab-b', label: 'Details', badge: 3, content: tabB },
+        { id: 'tab-c', label: 'History', content: tabC }
+       ]}
+      />
+     </div>
+     <div>
+      <h4 class="section-label mb-3">Tabs · underline</h4>
+      <Tabs
+       variant="underline"
+       tabs={[
+        { id: 'utab-a', label: 'Overview', content: tabA },
+        { id: 'utab-b', label: 'Details', badge: 3, content: tabB },
+        { id: 'utab-c', label: 'History', content: tabC }
+       ]}
+      />
+     </div>
+     <div>
+      <h4 class="section-label mb-3">Timestamps</h4>
+      <div class="flex flex-wrap gap-2.5">
+       <Timestamp time={Date.now()} type="t" />
+       <Timestamp time={Date.now()} type="D" />
+       <Timestamp time={Date.now() + 86_400_000} type="R" />
+      </div>
+     </div>
+    </div>
+   </section>
+
+   <!-- PATTERNS -->
+   <section id="patterns" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Patterns</h2>
+    <h3 class="text-lg font-600 text-paper">The recurring shapes</h3>
+
+    <div class="mt-5 space-y-5">
+     <div class="panel p-5">
+      <h4 class="section-label mb-3">The save bar ("selvage")</h4>
+      <div class="relative overflow-hidden rounded-lg border border-line bg-plate-1 max-w-md">
+       <span class="absolute top-0 left-0 right-0 h-0.5 bg-accent" aria-hidden="true"></span>
+       <div class="flex items-center justify-between gap-4 px-4 py-3">
+        <p class="text-sm text-paper-dim">Unsaved changes</p>
+        <div class="flex gap-2">
+         <button class="btn-ghost h-8 px-3 text-sm">Cancel</button>
+         <button class="btn-primary h-8 px-3 text-sm">Save changes</button>
+        </div>
+       </div>
+      </div>
+      <p class="mt-2.5 text-xs text-paper-faint">
+       Docks bottom-center on dirty forms · role=status aria-live=polite · the accent thread is
+       its signature.
+      </p>
+     </div>
+
+     <div class="panel p-5">
+      <h4 class="section-label mb-3">Navigation row + active tick</h4>
+      <div class="max-w-xs space-y-0.5">
+       <span
+        class="relative flex items-center gap-2.5 h-9 rounded-md px-2.5 text-sm bg-plate-3 text-paper font-500"
+       >
+        <span
+         class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-accent"
+         aria-hidden="true"
+        ></span>
+        <span class="i-tabler-bell text-lg" aria-hidden="true"></span>
+        Active row
+       </span>
+       <span class="relative flex items-center gap-2.5 h-9 rounded-md px-2.5 text-sm text-paper-dim">
+        <span class="i-tabler-link text-lg" aria-hidden="true"></span>
+        Inactive row
+       </span>
+      </div>
+     </div>
+
+     <div class="panel p-5">
+      <h4 class="section-label mb-3">Markdown content</h4>
+      <div class="markdown-content text-sm text-paper-dim max-w-prose">
+       <p>
+        Settings descriptions render <strong>bold</strong>, <em>emphasis</em>,
+        <code>inline code</code>, and <a href="/@me/designs">links</a> through one global
+        stylesheet.
+       </p>
+      </div>
+     </div>
+
+     <div class="panel p-5">
+      <h4 class="section-label mb-3">Keyboard shortcuts</h4>
+      <ul class="grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-8">
+       {#each shortcuts as s (s.what)}
+        <li class="flex items-center justify-between gap-4 text-sm text-paper-dim">
+         <span>{s.what}</span>
+         <span class="flex gap-1">
+          {#each s.keys as k, ki (ki)}
+           <kbd class="kbd-key">{k}</kbd>
+          {/each}
+         </span>
+        </li>
+       {/each}
+      </ul>
+     </div>
+    </div>
+   </section>
+
+   <!-- ERROR CATALOGUE -->
+   <section id="errors" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Error catalogue</h2>
+    <h3 class="text-lg font-600 text-paper">Shared with the real error pages</h3>
+    <ul class="mt-5 panel divide-y divide-line">
+     {#each ERROR_DEFINITIONS as def (def.code)}
+      <li class="px-5 py-3.5 flex items-baseline gap-4">
+       <code class="font-mono text-sm text-accent w-10 shrink-0">{def.code}</code>
+       <span
+        class={[def.icon, 'text-base text-paper-dim relative top-0.5 shrink-0']}
+        aria-hidden="true"
+       ></span>
+       <div>
+        <h4 class="text-sm font-600 text-paper">{def.title}</h4>
+        <p class="text-sm text-paper-dim mt-0.5">{def.description}</p>
+       </div>
+      </li>
+     {/each}
+    </ul>
+   </section>
+
+   <!-- ICONS -->
+   <section id="icons" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Icons</h2>
+    <h3 class="text-lg font-600 text-paper">Tabler, safelisted</h3>
+    <p class="mt-1 text-sm text-paper-dim max-w-prose">Click to copy the class name.</p>
+    <div class="mt-5 panel p-5 grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1">
+     {#each iconList as icon (icon)}
+      <button
+       onclick={() => copy(icon, icon)}
+       title={icon}
+       class="flex flex-col items-center gap-1.5 rounded-md p-2.5 hover:bg-plate-3 transition-colors duration-120 focus-ring"
+       aria-label={`Copy ${icon}`}
+      >
+       <span
+        class={[icon, 'text-xl', copiedKey === icon ? 'text-success' : 'text-paper-dim']}
+        aria-hidden="true"
+       ></span>
+       <span class="font-mono text-xs text-paper-faint truncate w-full text-center">
+        {copiedKey === icon ? 'copied' : icon.split('-').slice(2).join('-')}
+       </span>
+      </button>
+     {/each}
+    </div>
+   </section>
+
+   <!-- MOTION -->
+   <section id="motion" class="scroll-mt-6">
+    <h2 class="section-label mb-1">Motion</h2>
+    <h3 class="text-lg font-600 text-paper">120 · 180 · 240, ease-out</h3>
+    <div class="mt-5 panel p-5">
+     <div class="flex items-center gap-4">
+      <Button variant="secondary" size="sm" onclick={() => (motionKey += 1)}>Replay enter</Button>
+      <p class="text-xs text-paper-faint">fade + 4px rise, 180ms, the standard entrance</p>
+     </div>
+     {#key motionKey}
+      <div class="mt-4 panel-2 p-4 max-w-sm motion-demo">
+       <p class="text-sm text-paper">A row entering the way everything enters.</p>
+      </div>
+     {/key}
+     <p class="mt-4 text-xs text-paper-faint">
+      Hover any button or row on this page for the 120ms fill shift; press for the half-pixel
+      sink. Nothing scales, nothing bounces.
      </p>
     </div>
-   </div>
+   </section>
   </div>
+
+  <footer class="mt-14 border-t border-line pt-5 pb-2">
+   <p class="font-mono text-xs text-paper-faint">
+    Living documentation · reflects the current system · rules in apps/Dashboard/DESIGN.md
+   </p>
+  </footer>
  </div>
 </div>
+
+{#if showModal}
+ <Modal
+  title="A transient surface"
+  description="Escape, backdrop click, and swipe-down all close it. Focus is trapped inside."
+  close={() => (showModal = false)}
+ >
+  <p class="text-sm text-paper-dim">
+   Modals are the last resort; this one exists so the focus trap, scroll lock, and mobile bottom
+   sheet stay testable.
+  </p>
+  <div class="mt-5 flex justify-end gap-2">
+   <button class="btn-ghost h-9 px-4 text-sm" onclick={() => (showModal = false)}>Close</button>
+   <button class="btn-primary h-9 px-4 text-sm" onclick={() => (showModal = false)}>Confirm</button>
+  </div>
+ </Modal>
+{/if}
+
+{#if toastMessage}
+ <Toast message={toastMessage} type={toastType} onClose={() => (toastMessage = '')} />
+{/if}
+
+<style>
+ @keyframes motion-demo-enter {
+  from {
+   opacity: 0;
+   transform: translateY(4px);
+  }
+  to {
+   opacity: 1;
+   transform: translateY(0);
+  }
+ }
+ .motion-demo {
+  animation: motion-demo-enter 180ms cubic-bezier(0.22, 1, 0.36, 1);
+ }
+</style>

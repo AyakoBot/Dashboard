@@ -1,0 +1,287 @@
+<script lang="ts" module>
+ import type { EmbedDraft } from './embed.js';
+
+ /** What the page keeps of an entry while another one is open, so a draft survives the switch. */
+ export type Stashed = {
+  draft: EmbedDraft;
+  /** The stored design as this builder writes it; null when it could not be loaded. */
+  stored: string | null;
+ };
+</script>
+
+<script lang="ts">
+ /**
+  * The builder for one saved embed: preview, placeholders, form, JSON in and out, and saving.
+  * The page mounts one editor per entry (keyed by its id). Nothing is sent while typing; the
+  * design is written only by the Save button. A design that could not be loaded cannot be
+  * saved, so an empty draft never overwrites what is stored.
+  */
+ import Button from '$lib/components/generic/Button.svelte';
+ import clsx from 'clsx';
+ import { onDestroy, onMount, untrack } from 'svelte';
+ import PlaceholderPanel from '../shared/PlaceholderPanel.svelte';
+ import { insertAtCaret, type PlaceholderGroup } from '../shared/placeholders.js';
+ import { loadDesign, saveDesign } from './api.js';
+ import {
+  canonical,
+  emptyDraft,
+  fromEmbed,
+  limitProblems,
+  limits,
+  toEmbed,
+  totalLength
+ } from './embed.js';
+ import EmbedForm from './EmbedForm.svelte';
+ import EmbedJson from './EmbedJson.svelte';
+ import EmbedPreview from './EmbedPreview.svelte';
+
+ let {
+  guildId,
+  rowId,
+  groups,
+  selected = $bindable(),
+  stash,
+  ondirty,
+  onsaved
+ }: {
+  guildId: string;
+  rowId: string;
+  groups: PlaceholderGroup[] | null;
+  /** The setting of the feature this message is for. */
+  selected: string | null;
+  stash: Map<string, Stashed>;
+  ondirty: (rowId: string, dirty: boolean) => void;
+  onsaved: () => void;
+ } = $props();
+
+ // Read once: the page creates a new editor for every entry.
+ const kept = untrack(() => stash.get(rowId));
+
+ let draft = $state<EmbedDraft>(kept?.draft ?? emptyDraft());
+ let stored = $state<string | null>(kept?.stored ?? null);
+ let loading = $state(!kept || kept.stored === null);
+ let loadMessage = $state<string | null>(null);
+
+ const group = $derived(groups?.find((g) => g.setting === selected) ?? null);
+ const current = $derived(JSON.stringify(toEmbed(draft)));
+ const dirty = $derived(stored === null ? current !== '{}' : current !== stored);
+ const problems = $derived(limitProblems(draft));
+ const total = $derived(totalLength(draft));
+
+ $effect(() => {
+  const now = dirty;
+  untrack(() => ondirty(rowId, now));
+ });
+
+ let alive = true;
+ onDestroy(() => {
+  alive = false;
+  stash.set(rowId, { draft: $state.snapshot(draft), stored });
+ });
+
+ const load = async () => {
+  loading = true;
+  const res = await loadDesign(guildId, rowId);
+  if (!alive) return;
+  loading = false;
+  if (res.state !== 'ok') {
+   loadMessage = res.message;
+   return;
+  }
+  // A draft built while the design was out of reach stays; it now counts as unsaved.
+  if (current === '{}' || current === stored) draft = fromEmbed(res.design.json);
+  stored = canonical(res.design.json);
+ };
+ onMount(() => {
+  if (loading) void load();
+ });
+
+ // ---- saving
+ type Note = { ok: boolean; text: string };
+ let saving = $state(false);
+ let saveNote = $state<Note | null>(null);
+
+ const save = async () => {
+  if (saving || stored === null || problems.length) return;
+  saving = true;
+  saveNote = null;
+  const sent = current;
+  const res = await saveDesign(guildId, rowId, toEmbed(draft));
+  if (!alive) {
+   // Another entry was opened meanwhile; the kept copy learns what is stored now.
+   const left = stash.get(rowId);
+   if (res.state === 'ok' && left) stash.set(rowId, { ...left, stored: sent });
+   return;
+  }
+
+  if (res.state === 'ok') {
+   stored = sent;
+   saveNote = { ok: true, text: 'Saved.' };
+   onsaved();
+  } else if (res.state === 'refused') {
+   saveNote = { ok: false, text: res.message };
+  } else if (res.state === 'unavailable') {
+   saveNote = {
+    ok: false,
+    text:
+     res.message ??
+     'Saving from the dashboard is not available yet. Copy the JSON to keep this design.'
+   };
+  } else {
+   // The write may have landed after the timeout: look at what is stored, keep the draft.
+   const check = await loadDesign(guildId, rowId);
+   if (!alive) return;
+   if (check.state === 'ok') {
+    stored = canonical(check.design.json);
+    saveNote =
+     stored === sent
+      ? { ok: true, text: 'Saved.' }
+      : {
+         ok: false,
+         text: 'No answer in time, and the design was not saved. Your changes are still here.'
+        };
+    if (stored === sent) onsaved();
+   } else {
+    saveNote = {
+     ok: false,
+     text:
+      'No answer in time. It is unclear whether the design was saved. Your changes are still here.'
+    };
+   }
+  }
+  saving = false;
+ };
+
+ // ---- placeholders go to the caret of the text field that last had focus
+ let lastField: HTMLInputElement | HTMLTextAreaElement | null = null;
+ let insertNote = $state('');
+
+ const remember = (e: FocusEvent) => {
+  const el = e.target;
+  if (
+   (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) &&
+   el.dataset.ph !== undefined
+  ) {
+   lastField = el;
+   insertNote = '';
+  }
+ };
+ const insert = (token: string) => {
+  if (!lastField?.isConnected) {
+   insertNote = 'Click into a text field of the embed first, then choose the placeholder.';
+   return;
+  }
+  insertAtCaret(lastField, token);
+ };
+</script>
+
+<div class="eb-editor mt-10">
+ {#if loading}
+  <p class="text-paper-dim" role="status">Loading the design.</p>
+ {:else}
+  {#if stored === null}
+   <div class="panel p-4 mb-6">
+    <p class="text-paper">This design could not be loaded. {loadMessage ?? ''}</p>
+    <p class="mt-1 text-sm text-paper-dim max-w-prose">
+     Saving is off until it loads, so nothing stored gets overwritten. You can build an embed here
+     and copy its JSON. The embed builder in Discord imports it:
+     <span class="chip">/embed-builder create</span>.
+    </p>
+    <div class="mt-3">
+     <Button variant="secondary" size="sm" onclick={load}>Try again</Button>
+    </div>
+   </div>
+  {/if}
+
+  <div class="eb-split">
+   <div class="eb-side">
+    <EmbedPreview {draft} />
+    <EmbedJson bind:draft />
+    <PlaceholderPanel {groups} bind:selected oninsert={insert} />
+    {#if insertNote}<p class="text-sm text-warning" role="status">{insertNote}</p>{/if}
+   </div>
+   <div class="min-w-0" onfocusin={remember}>
+    <EmbedForm bind:draft {group} />
+   </div>
+  </div>
+
+  <!-- Stays in view while the form scrolls, so the outcome of Save is always visible. -->
+  <div class="eb-bar panel mt-8 px-4 py-3">
+   <div aria-live="polite">
+    {#if problems.length}
+     <p class="mb-1.5 text-sm text-danger">
+      {problems[0]}
+      {#if problems.length > 1}{problems.length - 1} more over the limit.{/if}
+     </p>
+    {/if}
+    {#if saveNote && !saveNote.ok}<p class="mb-1.5 text-sm text-danger">{saveNote.text}</p>{/if}
+   </div>
+   <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <p class="mr-auto text-sm text-paper-dim" role="status">
+     {#if problems.length}
+      Shorten the embed to save it.
+     {:else if stored === null}
+      Not loaded, so it cannot be saved.
+     {:else if dirty}
+      Changes are not saved.
+     {:else if saveNote?.ok}
+      {saveNote.text}
+     {/if}
+    </p>
+    <span
+     class={clsx(
+      'font-mono text-[0.6875rem]',
+      total > limits.total ? 'text-danger' : 'text-paper-faint'
+     )}
+     title="Characters Discord counts across the whole embed"
+    >
+     {total} / {limits.total}
+    </span>
+    <Button
+     size="sm"
+     loading={saving}
+     disabled={saving || !dirty || stored === null || problems.length > 0}
+     onclick={save}
+    >
+     Save
+    </Button>
+   </div>
+  </div>
+ {/if}
+</div>
+
+<style>
+ .eb-editor {
+  container-type: inline-size;
+ }
+ .eb-split {
+  display: grid;
+  gap: 2rem;
+ }
+ .eb-side {
+  display: grid;
+  gap: 1rem;
+  /* Room for the tape that sticks out above the preview. */
+  padding-top: 0.75rem;
+  min-width: 0;
+ }
+ /* Wide enough for two columns: the form on the left, the preview stays in view on the right. */
+ @container (min-width: 50rem) {
+  .eb-split {
+   grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+   align-items: start;
+  }
+  .eb-side {
+   order: 2;
+   position: sticky;
+   top: 1rem;
+   max-height: calc(100vh - 9rem);
+   overflow-y: auto;
+  }
+ }
+ .eb-bar {
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 2;
+ }
+</style>

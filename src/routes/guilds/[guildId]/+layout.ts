@@ -1,0 +1,50 @@
+import makeRequest from '$lib/scripts/util/makeRequest';
+import { canManage } from '$lib/utils/discord';
+import { error } from '@sveltejs/kit';
+import type { LayoutLoad } from './$types';
+
+// A universal load: on a client navigation parent() is the server list already in the browser.
+// As a server load it re-ran the root loader's /@me/guilds call (about 3 s) on every server switch.
+export const load: LayoutLoad = async ({ params, parent, fetch }) => {
+ const { guilds } = await parent();
+
+ if (!guilds || guilds.length === 0) {
+  throw error(401, {
+   message: 'Not authenticated',
+   code: 'UNAUTHORIZED'
+  });
+ }
+
+ const guild = guilds.find((g) => g.id === params.guildId);
+
+ if (!guild) {
+  throw error(404, {
+   message: 'Server not found',
+   code: 'GUILD_NOT_FOUND'
+  });
+ }
+
+ if (!canManage(guild)) {
+  throw error(403, {
+   message: 'You do not have permission to manage this server',
+   code: 'MISSING_PERMISSIONS'
+  });
+ }
+
+ // v3 plugins come from Service through the settings bridge; null when Service does not answer.
+ // The setup chat is null when the API does not answer.
+ const [plugins, details, assistant] = guild.hasBot
+  ? await Promise.all([
+     makeRequest({ method: 'GET', path: '/guilds/:guildId/plugins' }, { guildId: guild.id }, fetch),
+     makeRequest({ method: 'GET', path: '/guilds/:guildId' }, { guildId: guild.id }, fetch),
+     makeRequest({ method: 'GET', path: '/guilds/:guildId/assistant' }, { guildId: guild.id }, fetch)
+    ])
+  : [null, null, null];
+
+ return {
+  guild,
+  plugins,
+  details,
+  assistant
+ };
+};

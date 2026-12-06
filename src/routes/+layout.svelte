@@ -2,34 +2,28 @@
  import '$lib/scripts/index.js';
  import './main.css';
 
- import { goto, invalidateAll } from '$app/navigation';
- import { navigating, page } from '$app/stores';
+ import { goto } from '$app/navigation';
+ import { navigating, page } from '$app/state';
  import Login from '$lib/components/generic/Login.svelte';
  import Modal from '$lib/components/generic/Modal.svelte';
  import KeyboardShortcutsModal from '$lib/components/layout/KeyboardShortcutsModal.svelte';
- import NavigationSidebar from '$lib/components/layout/NavigationSidebar.svelte';
  import NotificationToast from '$lib/components/layout/NotificationToast.svelte';
+ import ServerRail from '$lib/components/layout/ServerRail.svelte';
+ import { ui } from '$lib/stores/ui.svelte.js';
  import { handleKeyboardShortcut, shortcuts } from '$lib/utils/keyboardShortcuts.js';
- import clsx from 'clsx';
  import { onMount, type Snippet } from 'svelte';
  import { fade } from 'svelte/transition';
  import type { LayoutData } from './$types';
 
  const { data, children }: { data: LayoutData; children: Snippet } = $props();
- const currentPage = $derived($page);
- const navigationState = $derived($navigating);
- const showNavigationOverlay = $derived(Boolean(navigationState));
+ const isSignIn = $derived(page.url.pathname === '/');
 
- let showLogin = $state(false);
- let mounted = $state(false);
  let showKeyboardShortcuts = $state(false);
 
+ // The OAuth return lands here via a redirect chain started on discord.com, so the browser
+ // withholds the new SameSite=Strict cookies; a same-site reload sends them.
  onMount(() => {
-  mounted = true;
-
-  if (!currentPage?.url?.searchParams?.has('reload')) return;
-  invalidateAll();
-  location.href = '/';
+  if (page.url.searchParams.has('reload')) location.replace('/');
  });
 
  const globalShortcuts = {
@@ -40,7 +34,7 @@
    category: 'Help'
   },
   'g d': {
-   description: 'Go to dashboard',
+   description: 'Go to your area',
    action: () => goto('/@me'),
    category: 'Navigation'
   },
@@ -50,7 +44,7 @@
    category: 'Navigation'
   },
   'g s': {
-   description: 'Go to settings',
+   description: 'Go to bot settings',
    action: () => goto('/@me/bot'),
    category: 'Navigation'
   },
@@ -58,33 +52,23 @@
    description: 'Close modal or dialog',
    action: () => {
     if (showKeyboardShortcuts) showKeyboardShortcuts = false;
-    if (showLogin) showLogin = false;
+    if (ui.showLogin) ui.showLogin = false;
    },
    category: 'General'
   }
  };
-
- const handleKeyboard = (e: KeyboardEvent) => {
-  handleKeyboardShortcut(e, globalShortcuts);
- };
 </script>
 
-<svelte:window onkeydown={handleKeyboard} />
+<svelte:window onkeydown={(e) => handleKeyboardShortcut(e, globalShortcuts)} />
 
-{#if showLogin}
+{#if ui.showLogin}
  <Modal
-  author="Sign In to Ayako"
-  description="Access your dashboard and manage your bot"
-  close={() => (showLogin = false)}
-  variant="glass"
+  author="Sign in to Ayako"
+  description="Choose what the dashboard may access"
+  close={() => (ui.showLogin = false)}
  >
   <Login>
-   <button
-    class="btn-danger mt-6"
-    type="button"
-    onclick={() => (showLogin = false)}
-    onkeydown={(e) => e.key === 'Enter' && (showLogin = false)}
-   >
+   <button class="btn-ghost h-9 px-4 text-sm" type="button" onclick={() => (ui.showLogin = false)}>
     Cancel
    </button>
   </Login>
@@ -97,124 +81,48 @@
  shortcuts={globalShortcuts}
 />
 
-<a href="#main-content" class="skip-link"> Skip to main content </a>
+<a href="#main-content" class="skip-link">Skip to main content</a>
 
-<div
- class={clsx(
-  'flex flex-row justify-start items-start relative overflow-hidden min-h-screen',
-  'bg-gradient-to-br from-main-darkest via-main-darker to-main-dark'
- )}
->
- <div class="absolute inset-0 opacity-20 pointer-events-none">
-  <div class="absolute top-0 left-0 w-96 h-96 bg-primary-500/10 rounded-full blur-3xl"></div>
-  <div class="absolute bottom-0 right-0 w-96 h-96 bg-accent-purple/10 rounded-full blur-3xl"></div>
-  <div
-   class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-accent-cyan/10 rounded-full blur-3xl"
-  ></div>
+{#if navigating.to}
+ <!-- Slow navigation only: a thin petal line that appears after a short delay -->
+ <div
+  class="fixed top-0 left-0 right-0 h-0.5 z-50 overflow-hidden pointer-events-none"
+  role="progressbar"
+  aria-label="Loading page"
+  in:fade={{ duration: 120, delay: 250 }}
+  out:fade={{ duration: 120 }}
+ >
+  <div class="nav-line h-full bg-accent"></div>
  </div>
+{/if}
 
- <NavigationSidebar {data} onLogin={() => (showLogin = true)} />
-
+<div class="flex flex-col lg:flex-row h-[100dvh] bg-plate-0">
+ {#if !isSignIn}
+  <ServerRail {data} />
+ {/if}
  <main
-  class={clsx(
-   'flex-1 relative overflow-y-auto overflow-x-hidden custom-scrollbar h-screen',
-   'animate-fade-in'
-  )}
   id="main-content"
+  class="flex-1 min-w-0 min-h-0 relative overflow-y-auto overflow-x-hidden"
   aria-label="Main content"
   tabindex="-1"
  >
-  {#if showNavigationOverlay}
-   <div
-    class="absolute inset-0 bg-gradient-to-br from-main-darkest to-main-dark z-50 flex items-center justify-center"
-    transition:fade={{ duration: 150 }}
-   >
-    <div class="flex flex-col items-center gap-6">
-     <div class="relative">
-      <div
-       class="w-20 h-20 rounded-full border-4 border-primary-500/20 border-t-primary-500 animate-spin"
-      ></div>
-      <div
-       class="absolute inset-0 w-20 h-20 rounded-full border-4 border-transparent border-b-accent-purple/50 animate-spin-reverse"
-      ></div>
-     </div>
-     <div class="flex items-center gap-2">
-      <div
-       class="w-2 h-2 bg-primary-400 rounded-full animate-bounce"
-       style="animation-delay: 0ms"
-      ></div>
-      <div
-       class="w-2 h-2 bg-primary-400 rounded-full animate-bounce"
-       style="animation-delay: 150ms"
-      ></div>
-      <div
-       class="w-2 h-2 bg-primary-400 rounded-full animate-bounce"
-       style="animation-delay: 300ms"
-      ></div>
-     </div>
-     <p class="text-white/60 text-sm animate-pulse">Loading...</p>
-    </div>
-   </div>
-  {/if}
-
   {@render children()}
  </main>
 </div>
 
 <NotificationToast />
 
-<button
- onclick={() => (showKeyboardShortcuts = !showKeyboardShortcuts)}
- class={clsx(
-  'fixed bottom-6 right-6 z-40',
-  'w-12 h-12 rounded-full',
-  showKeyboardShortcuts
-   ? 'bg-white/20 hover:bg-white/30 ring-2 ring-white/40'
-   : 'bg-primary-500/90 hover:bg-primary-600',
-  'backdrop-blur-xl shadow-lg hover:shadow-xl',
-  'flex items-center justify-center',
-  'text-white font-bold text-lg',
-  'transition-all duration-200 transform hover:scale-110',
-  'group'
- )}
- aria-label={showKeyboardShortcuts ? 'Close keyboard shortcuts' : 'Show keyboard shortcuts'}
- aria-pressed={showKeyboardShortcuts}
->
- <span
-  class={clsx(
-   showKeyboardShortcuts ? 'i-tabler-x' : 'i-tabler-question-mark',
-   'text-xl transition-transform duration-200',
-   showKeyboardShortcuts && 'rotate-90'
-  )}
- ></span>
- {#if !showKeyboardShortcuts}
-  <div
-   class={clsx(
-    'absolute bottom-full mb-2 right-0',
-    'px-3 py-1.5 rounded-lg',
-    'bg-main-darker/95 backdrop-blur-xl border border-white/10',
-    'text-xs text-white whitespace-nowrap',
-    'opacity-0 group-hover:opacity-100',
-    'pointer-events-none transition-opacity duration-200',
-    'shadow-xl'
-   )}
-  >
-   Keyboard shortcuts (?)
-  </div>
- {/if}
-</button>
-
 <style>
- @keyframes spin-reverse {
-  0% {
-   transform: rotate(0deg);
+ @keyframes nav-line {
+  from {
+   transform: translateX(-100%);
   }
-  100% {
-   transform: rotate(-360deg);
+  to {
+   transform: translateX(-10%);
   }
  }
-
- .animate-spin-reverse {
-  animation: spin-reverse 1s linear infinite;
+ .nav-line {
+  width: 100%;
+  animation: nav-line 2.4s var(--ease-organic) forwards;
  }
 </style>

@@ -1,0 +1,72 @@
+<script lang="ts" module>
+ export type StemItem = {
+  href: string;
+  label: string;
+  state?: 'grown' | 'bud' | 'out' | 'node';
+  tag?: string;
+ };
+ export type StemGroup = { label: string; items: StemItem[] };
+</script>
+
+<script lang="ts">
+ /**
+  * A navigation list drawn as one stem per group with a mark per item, the dashboard's
+  * sidebar pattern. Used by the feature sidebar (server pages) and the personal sidebar.
+  */
+ import Leaf from '$lib/components/design/Leaf.svelte';
+
+ const { groups, current }: { groups: StemGroup[]; current: string } = $props();
+</script>
+
+{#each groups as group (group.label)}
+ <div class="mt-4">
+  <h2 class="section-label ml-2 mb-1">{group.label}</h2>
+  <ul class="stem">
+   {#each group.items as item (item.href)}
+    <li class="relative">
+     <span class="mark"><Leaf state={item.state ?? 'node'} /></span>
+     <a
+      href={item.href}
+      aria-current={current === item.href ? 'page' : undefined}
+      class="block py-1 px-2 text-[0.95rem] leading-snug text-paper-dim rounded-[0.3rem_0.8rem_0.3rem_0.8rem] transition-colors duration-200 hover:bg-plate-3 hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
+     >
+      {item.label}
+      {#if item.tag}
+       <span class="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-paper-faint ml-1.5"
+        >{item.tag}</span
+       >
+      {/if}
+     </a>
+    </li>
+   {/each}
+  </ul>
+ </div>
+{/each}
+
+<style>
+ .stem {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 20px;
+ }
+ .stem::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 8px;
+  bottom: 8px;
+  width: 1.5px;
+  border-radius: 2px;
+  background: var(--plate-4);
+ }
+ .mark {
+  position: absolute;
+  left: -20px;
+  top: 50%;
+  display: flex;
+  width: 14px;
+  justify-content: center;
+  transform: translateY(-50%);
+ }
+</style>

@@ -32,101 +32,75 @@
   role = ''
  }: CardProps = $props();
 
- const cardClasses = clsx(
-  'rounded-2xl transition-all duration-300',
-  variant === 'default' && 'border border-white/5',
-  variant === 'glass' && 'glass-card',
-  variant === 'gradient' && 'bg-gradient-to-br from-main-dark to-main-darker border border-white/5',
-  variant === 'outlined' && 'border-2 border-white/10 bg-transparent',
-  hoverable && 'hover:shadow-xl hover:scale-[1.02] hover:border-white/10',
-  clickable &&
-   'cursor-pointer active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-primary-400 focus:ring-offset-2 focus:ring-offset-main-dark',
-  className
- );
-
  const handleClick = () => {
-  if (clickable && onclick) {
-   onclick();
-  }
+  if (clickable && onclick) onclick();
  };
 
  const cardId = $derived(title ? `card-${title.toLowerCase().replace(/\s+/g, '-')}` : undefined);
  const descriptionId = $derived(description && cardId ? `${cardId}-description` : undefined);
 </script>
 
+{#snippet inner()}
+ {#if title || description}
+  <div class="px-5 pt-5 pb-4 border-b border-line">
+   {#if title}
+    <h3 class="text-lg font-600 text-paper" id="{cardId}-title">
+     {title}
+    </h3>
+   {/if}
+   {#if description}
+    <p id={descriptionId} class="mt-1 text-sm text-paper-dim">
+     {description}
+    </p>
+   {/if}
+  </div>
+ {/if}
+
+ <div
+  class={clsx(
+   padding === 'none' && 'p-0',
+   padding === 'sm' && 'p-3',
+   padding === 'md' && 'p-5',
+   padding === 'lg' && 'p-7',
+   padding === 'xl' && 'p-9'
+  )}
+ >
+  {@render children()}
+ </div>
+{/snippet}
+
+<!-- ponytail: legacy default/glass/gradient variants all collapse to the flat panel.
+     Class literals stay inline: @unocss/svelte-scoped only extracts from the attribute. -->
 {#if clickable}
  <button
-  class={cardClasses}
+  class={clsx(
+   variant === 'outlined' ? 'bg-transparent border border-line-strong rounded-lg' : 'panel',
+   'transition-colors duration-120 ease-out',
+   hoverable && 'hover:bg-plate-2',
+   'w-full text-left cursor-pointer focus-ring active:translate-y-[0.5px]',
+   className
+  )}
   id={cardId}
   onclick={handleClick}
   type="button"
   aria-label={ariaLabel || (title ? `${title} card` : undefined)}
   aria-describedby={ariaDescribedby || descriptionId || undefined}
  >
-  {#if title || description}
-   <div class="mb-4">
-    {#if title}
-     <h3 class="text-xl font-semibold text-main-text mb-1" id="{cardId}-title">
-      {title}
-     </h3>
-    {/if}
-    {#if description}
-     <p id={descriptionId} class="text-sm text-muted-text">
-      {description}
-     </p>
-    {/if}
-    {#if title || description}
-     <div
-      class="mt-3 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent"
-      role="separator"
-      aria-hidden="true"
-     ></div>
-    {/if}
-   </div>
-  {/if}
-
-  <div
-   class="animate-fade-in p-4"
-   style="border-radius: 10px; background: rgba(255, 255, 255, 0.02);"
-  >
-   {@render children()}
-  </div>
+  {@render inner()}
  </button>
 {:else}
  <div
-  class={cardClasses}
+  class={clsx(
+   variant === 'outlined' ? 'bg-transparent border border-line-strong rounded-lg' : 'panel',
+   'transition-colors duration-120 ease-out',
+   hoverable && 'hover:bg-plate-2',
+   className
+  )}
   id={cardId}
   role={role || undefined}
   aria-label={ariaLabel || undefined}
   aria-describedby={ariaDescribedby || descriptionId || undefined}
  >
-  {#if title || description}
-   <div class="mb-4">
-    {#if title}
-     <h3 class="text-xl font-semibold text-main-text mb-1" id="{cardId}-title">
-      {title}
-     </h3>
-    {/if}
-    {#if description}
-     <p id={descriptionId} class="text-sm text-muted-text">
-      {description}
-     </p>
-    {/if}
-    {#if title || description}
-     <div
-      class="mt-3 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent"
-      role="separator"
-      aria-hidden="true"
-     ></div>
-    {/if}
-   </div>
-  {/if}
-
-  <div
-   class="animate-fade-in p-4"
-   style="border-radius: 10px; background: rgba(255, 255, 255, 0.02);"
-  >
-   {@render children()}
-  </div>
+  {@render inner()}
  </div>
 {/if}

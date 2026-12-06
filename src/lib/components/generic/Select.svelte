@@ -4,7 +4,7 @@
  import Options from './Select/Options.svelte';
  import SelectedOption from './Select/SelectedOption.svelte';
  import SelectedOptions from './Select/SelectedOptions.svelte';
- import type { RChannel, RRole, RUser } from '@ayako/bot/src/Typings/Redis';
+ import type { RChannel, RRole, RUser } from '@ayako/utility';
 
  type TOption = TSelectMenuType extends 'User'
   ? RUser
@@ -42,12 +42,13 @@
   selectedOptions?: TOption[];
  } = $props();
 
- const single = maxOpts === 1;
+ const single = $derived(maxOpts === 1);
+ const listboxId = $derived(`listbox-${id}`);
 
- let element: HTMLDivElement | null = $state(null);
+ let element: HTMLElement | null = $state(null);
  let expanded = $state(false);
  let selectSearch = $state('');
- let typingDebounce = $state<ReturnType<typeof setTimeout> | null>(null);
+ let typingDebounce: ReturnType<typeof setTimeout> | null = null;
 
  const update = () => {
   if (expanded) return;
@@ -91,9 +92,12 @@
   if (single) expanded = false;
  };
 
+ const collapseKeys = ['Escape', 'Tab', 'Enter'];
+
  const clickWindow = (
   e: (MouseEvent | KeyboardEvent) & { currentTarget: (EventTarget & Window) | HTMLDivElement }
  ) => {
+  if ('key' in e && !collapseKeys.includes(e.key)) return;
   if (findInParents(e.target as HTMLElement, id)) return;
   expanded = false;
   update();
@@ -119,30 +123,13 @@
  />
  {#if searchable}
   <div
-   class="w-full relative bg-main-darker rounded-md flex flex-row items-center"
-   class:pl-1={selectedOptions.length}
+   class="input-base relative flex flex-row flex-wrap items-center gap-1 pr-8 focus-within:border-accent focus-within:ring-1 focus-within:ring-accent"
   >
    {#if selectedOptions.length}
-    <div
-     class="flex flex-row gap-1 items-center"
-     class:top-1={!single}
-     class:top-2={single}
-     class:left-1={!single}
-     class:left-2={single}
-    >
+    <div class="flex flex-row flex-wrap gap-1 items-center">
      {#each selectedOptions as opt, j (j)}
       <SelectedOption {single} {optionClick} {opt} />
      {/each}
-    </div>
-
-    <div
-     class="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none flex flex-row-reverse"
-    >
-     <span
-      class="i-tabler-chevron-up transition-all duration-100 ease-in-out select-none"
-      class:rotate-180={expanded}
-      aria-hidden="true"
-     ></span>
     </div>
    {/if}
 
@@ -164,14 +151,20 @@
     }}
     role="combobox"
     tabindex="0"
-    class="cursor-pointer bg-transparent rounded-md w-full px-2 py-2 relative text-left placeholder:color-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500/50"
+    class="flex-1 min-w-16 cursor-pointer bg-transparent border-none p-0 text-left text-paper placeholder:text-paper-faint focus:outline-none"
     aria-label={label}
     aria-expanded={expanded}
     aria-haspopup="listbox"
-    aria-controls={`listbox-${id}`}
+    aria-controls={listboxId}
     placeholder={label}
     {id}
    />
+
+   <span
+    class="i-tabler-chevron-down absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none select-none text-paper-dim transition-transform duration-180 ease-out"
+    class:rotate-180={expanded}
+    aria-hidden="true"
+   ></span>
   </div>
  {:else}
   <div
@@ -180,51 +173,43 @@
    onkeydown={(e) => (e.key === 'Enter' || e.key === ' ' ? labelClick() : undefined)}
    role="combobox"
    tabindex="0"
-   class="cursor-pointer bg-main-darker w-full rounded-md px-2 relative text-left focus:outline-none focus:ring-2 focus:ring-primary-500/50"
-   class:pl-1={selectedOptions.length}
-   class:py-1={selectedOptions.length}
-   class:py-2={!selectedOptions.length}
+   class="input-base relative min-h-10 cursor-pointer pr-8 text-left"
    aria-label={label}
    aria-expanded={expanded}
    aria-haspopup="listbox"
-   aria-controls={`listbox-${id}`}
+   aria-controls={listboxId}
   >
    <SelectedOptions {selectedOptions} {single} {label} {optionClick} />
 
-   <div class="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none flex flex-row-reverse">
-    <span
-     class="i-tabler-chevron-up transition-all duration-100 ease-in-out select-none"
-     class:rotate-180={expanded}
-     aria-hidden="true"
-    ></span>
-   </div>
+   <span
+    class="i-tabler-chevron-down absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none select-none text-paper-dim transition-transform duration-180 ease-out"
+    class:rotate-180={expanded}
+    aria-hidden="true"
+   ></span>
   </div>
  {/if}
 
- <div class="w-full flex flex-col justify-center flex-wrap z-50 relative">
-  <Options
-   {expanded}
-   {options}
-   {single}
-   {required}
-   {selectedOptions}
-   {optionClick}
-   {selectSearch}
-  />
+ <div class="relative z-50 w-full">
+  <Options {expanded} {options} {single} {required} {selectedOptions} {optionClick} {selectSearch} {listboxId} />
  </div>
 
  {#if required && !selectedOptions.length}
-  <div role="alert" class="text-danger text-xs mt-1">This must have a value</div>
+  <div role="alert" class="mt-1 flex items-center gap-1 text-xs text-danger">
+   <span class="i-tabler-alert-circle select-none" aria-hidden="true"></span>
+   This must have a value
+  </div>
  {/if}
 
  {#if selectedOptions.length > maxOpts}
-  <div role="alert" class="text-danger text-xs mt-1">
+  <div role="alert" class="mt-1 flex items-center gap-1 text-xs text-danger">
+   <span class="i-tabler-alert-circle select-none" aria-hidden="true"></span>
    This cannot have more than {maxOpts} values
   </div>
  {/if}
 
  {#if required && selectedOptions.length < minOpts}
-  <div role="alert" class="text-danger text-xs mt-1">
+  <div role="alert" class="mt-1 flex items-center gap-1 text-xs text-danger">
+   <span class="i-tabler-alert-circle select-none" aria-hidden="true"></span>
    This cannot have less than {minOpts} values
   </div>
  {/if}

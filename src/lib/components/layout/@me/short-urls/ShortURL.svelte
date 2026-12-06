@@ -57,53 +57,33 @@
 
 <div
  class={clsx(
-  'relative rounded-xl border border-white/10 bg-main-darker/70 p-5 transition-all duration-300',
-  selected && 'border-primary-400/60 shadow-lg shadow-primary-500/10'
+  'py-4 transition-colors duration-120',
+  selected && 'bg-plate-2 rounded-sm px-3 -mx-3'
  )}
 >
- <div class="flex flex-wrap items-start justify-between gap-4">
-  <div class="space-y-2">
-   <p class="text-xs uppercase tracking-wide text-white/40">Short Link</p>
+ <div class="flex flex-wrap items-start justify-between gap-3">
+  <div class="min-w-0 space-y-1.5">
    <button
     type="button"
     onclick={() => copyToClipboard(shortLink, 'slug')}
-    class="flex items-center gap-2 text-sm font-semibold text-white hover:text-primary-300 transition"
+    class="focus-ring flex items-center gap-2 rounded-sm font-mono text-sm font-500 text-paper transition-colors duration-120 hover:text-accent-bright"
    >
     <span>{shortLink.replace('https://', '')}</span>
     <span
-     class={clsx(slugCopied ? 'i-tabler-check text-success' : 'i-tabler-copy text-white/40')}
+     class={clsx(slugCopied ? 'i-tabler-check text-success' : 'i-tabler-copy text-paper-faint')}
      aria-hidden="true"
     ></span>
    </button>
+   <p class="max-w-60 truncate font-mono text-xs text-paper-dim">{truncatedForward}</p>
   </div>
-  <div class="text-right">
-   <p class="text-xs uppercase tracking-wide text-white/40">Total Uses</p>
-   <p class="text-2xl font-semibold text-white">{url.uses}</p>
-  </div>
+  <p class="font-mono text-sm text-paper">
+   {url.uses} <span class="text-paper-faint">uses</span>
+  </p>
  </div>
 
- <div class="mt-4 rounded-lg border border-white/5 bg-main-darker/60 p-4">
-  <p class="text-xs uppercase tracking-wide text-white/40">Destination</p>
-  <div class="mt-2 flex flex-wrap items-center gap-2">
-   <span class="truncate text-sm text-white/80 max-w-60">
-    {truncatedForward}
-   </span>
-   <button
-    type="button"
-    onclick={() => copyToClipboard(url.forward, 'target')}
-    class="btn-ghost text-xs"
-   >
-    {targetCopied ? 'Copied Destination' : 'Copy Destination'}
-   </button>
-   <button type="button" onclick={() => openExternal(url.forward)} class="btn-link text-xs">
-    Open Link
-   </button>
-  </div>
- </div>
-
- <div class="mt-4 flex flex-wrap items-center gap-3">
+ <div class="mt-3 flex flex-wrap items-center gap-2">
   <a
-   class={clsx('btn-secondary', selected && 'border-primary-400/60 text-primary-200')}
+   class="btn-secondary h-8 px-3 text-sm"
    href={`/@me/short-urls/${url.id}`}
    data-sveltekit-preload-data="hover"
   >
@@ -111,7 +91,17 @@
   </a>
   <button
    type="button"
-   class="btn-danger opacity-60 cursor-not-allowed"
+   onclick={() => copyToClipboard(url.forward, 'target')}
+   class="btn-ghost h-8 px-3 text-sm"
+  >
+   {targetCopied ? 'Copied Destination' : 'Copy Destination'}
+  </button>
+  <button type="button" onclick={() => openExternal(url.forward)} class="btn-link text-sm">
+   Open Link
+  </button>
+  <button
+   type="button"
+   class="btn-danger-quiet h-8 px-3 text-sm opacity-45 cursor-not-allowed"
    title="URL deletion coming soon"
    aria-disabled="true"
   >

@@ -1,6 +1,19 @@
 // Discord CDN utilities
 
 /**
+ * Whether a user may configure a guild: owner, Administrator or Manage Server.
+ * One rule for the server rail, the picker and the guild route guard.
+ */
+export const canManage = (guild: { owner?: boolean; permissions?: string | null }): boolean => {
+ if (guild.owner) return true;
+ if (!guild.permissions) return false;
+ const perms = BigInt(guild.permissions);
+ const Administrator = 0x8n;
+ const ManageGuild = 0x20n;
+ return (perms & Administrator) === Administrator || (perms & ManageGuild) === ManageGuild;
+};
+
+/**
  * Constructs a proper Discord CDN URL for guild icons
  */
 export const getGuildIconUrl = (
@@ -29,6 +42,8 @@ export const getUserAvatarUrl = (
  avatarHash: string | null | undefined
 ): string | null => {
  if (!avatarHash) return null;
+ // The login flow stores a full URL in the discord-avatar cookie.
+ if (avatarHash.startsWith('http')) return avatarHash;
 
  // Check if it's an animated avatar (starts with a_)
  const isAnimated = avatarHash.startsWith('a_');

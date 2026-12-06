@@ -1,9 +1,7 @@
 <script lang="ts">
- import Badge from '$lib/components/generic/Badge.svelte';
  import Card from '$lib/components/generic/Card.svelte';
  import clsx from 'clsx';
  import makeRequest from '$lib/scripts/util/makeRequest';
- import { ERROR_DEFINITIONS } from '$lib/scripts/errorDefinitions.js';
 
  const openExternal = (url: string) => {
   if (typeof window === 'undefined') return;
@@ -15,22 +13,19 @@
    label: 'API Documentation',
    description: 'Comprehensive endpoint reference and usage examples',
    action: () => openExternal('https://docs.ayakobot.com'),
-   icon: 'i-tabler-book',
-   accent: 'text-primary-300'
+   icon: 'i-tabler-file-text'
   },
   {
    label: 'Developer Discord',
    description: 'Chat with the Ayako team and other integrators',
    action: () => openExternal('https://support.ayakobot.com'),
-   icon: 'i-tabler-messages',
-   accent: 'text-accent-cyan'
+   icon: 'i-tabler-users'
   },
   {
    label: 'Status Page',
    description: 'Track incidents and maintenance windows in real-time',
    action: () => openExternal('https://status.ayakobot.com'),
-   icon: 'i-tabler-activity',
-   accent: 'text-success'
+   icon: 'i-tabler-chart-line'
   }
  ];
 
@@ -41,7 +36,11 @@
   'Set up monitoring and rotate the token regularly'
  ];
 
- const showcasedErrors = ERROR_DEFINITIONS.slice(0, 3);
+ const securityRules = [
+  'Rotating the token immediately invalidates the previous value.',
+  'Store tokens in encrypted secrets; never embed them in client code.',
+  'Contact support if you suspect a leak or unusual activity.'
+ ];
 
  let token = $state<string | null>(null);
  let copied = $state(false);
@@ -72,7 +71,7 @@
   }
 
   token = response.token;
-  feedback = 'New token generated. Copy it now—this value is shown once.';
+  feedback = 'New token generated. Copy it now; this value is shown once.';
   copied = false;
   resetTimers();
   isGenerating = false;
@@ -92,115 +91,117 @@
  };
 </script>
 
-<div class="p-8">
- <div class="max-w-6xl mx-auto space-y-10">
-  <header class="space-y-4">
-   <h1 class="text-4xl font-bold text-white">API Access & Integrations</h1>
-   <p class="text-white/60 max-w-3xl">
-    Manage your personal API token, review integration guidelines, and explore developer resources.
-    Everything in this space follows the same design system shared across the dashboard.
+<svelte:head>
+ <title>API Access · Ayako Dashboard</title>
+</svelte:head>
+
+<div class="p-6 lg:p-10">
+ <div class="max-w-4xl space-y-10">
+  <header>
+   <p class="font-mono text-xs uppercase tracking-wide text-accent">Personal · Bot Settings</p>
+   <h1 class="font-display text-2xl font-700 tracking-tight text-paper mt-1">API Access</h1>
+   <p class="text-paper-dim mt-2 max-w-prose">
+    Manage your personal API token, review integration guidelines, and explore developer
+    resources.
    </p>
   </header>
 
-  <section class="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-   <Card title="Personal Access Token" description="Generate and manage your secret API token">
-    {#snippet children()}
-     <div class="space-y-6">
-      <div class="rounded-xl border border-white/10 bg-white/5 p-4">
-       <p class="text-sm text-white/50">
-        Tokens are single-view. Copy and store yours in a secure vault after generating it.
-       </p>
-      </div>
+  <Card title="Personal Access Token" description="Generate and manage your secret API token">
+    <div class="space-y-5">
+     <p class="text-sm text-paper-dim max-w-prose">
+      Tokens are single-view. Copy and store yours in a secure vault after generating it.
+     </p>
 
-      <div class="flex flex-wrap items-center gap-3">
-       <button
-        type="button"
-        class={clsx('btn-primary', isGenerating && 'opacity-60 pointer-events-none')}
-        disabled={isGenerating}
-        onclick={generateToken}
-       >
-        {isGenerating ? 'Generating…' : token ? 'Regenerate Token' : 'Generate Token'}
-       </button>
-       <button
-        type="button"
-        class="btn-link"
-        onclick={() => openExternal('https://docs.ayakobot.com')}
-       >
-        Visit API Docs
-       </button>
-      </div>
-
-      <div class="space-y-3">
-       <button
-        onclick={copyToken}
-        onkeydown={(event) => event.key === 'Enter' && copyToken()}
-        type="button"
-        class="w-full rounded-lg border border-white/10 bg-main-darker/80 px-4 py-3 text-left transition hover:border-primary-400/40 focus-visible:border-primary-400/40 focus-visible:outline-none"
-        aria-live="polite"
-       >
-        <div class="flex items-center justify-between gap-3 text-white">
-         <span class="text-sm font-mono">
-          {token || 'Generate a token to reveal the value here'}
-         </span>
-         <span class={copied ? 'i-tabler-check text-success' : 'i-tabler-copy text-white/40'}
-         ></span>
-        </div>
-       </button>
-       <p class="text-xs text-white/40">
-        {copied ? 'Copied to clipboard.' : 'This button copies the token instantly.'}
-       </p>
-       {#if feedback}
-        <p class="text-xs text-warning uppercase tracking-wide">{feedback}</p>
-       {/if}
-      </div>
-
-      <div class="rounded-xl border border-danger/20 bg-danger/10 p-4 text-danger">
-       <ul class="space-y-2 text-sm">
-        <li>Rotating the token immediately invalidates the previous value.</li>
-        <li>Store tokens in encrypted secrets—never embed them in client code.</li>
-        <li>Contact support if you suspect a leak or unusual activity.</li>
-       </ul>
-      </div>
+     <div class="flex flex-wrap items-center gap-3">
+      <button
+       type="button"
+       class={clsx(token ? 'btn-danger-quiet h-9 px-4 text-sm' : 'btn-primary h-9 px-4 text-sm')}
+       disabled={isGenerating}
+       onclick={generateToken}
+      >
+       {isGenerating ? 'Generating…' : token ? 'Regenerate Token' : 'Generate Token'}
+      </button>
+      <button
+       type="button"
+       class="btn-link text-sm"
+       onclick={() => openExternal('https://docs.ayakobot.com')}
+      >
+       Visit API Docs
+      </button>
      </div>
-    {/snippet}
-   </Card>
 
-   <Card
-    title="Integration Checklist"
-    description="Keep your implementation aligned with best practices"
-   >
-    {#snippet children()}
-     <ul class="space-y-3">
-      {#each integrationSteps as step}
-       <li class="flex items-start gap-3 text-sm text-white/70">
-        <span class="i-tabler-circle-check text-success"></span>
-        <span>{step}</span>
-       </li>
-      {/each}
-     </ul>
-    {/snippet}
-   </Card>
+     <div class="space-y-2">
+      <button
+       onclick={copyToken}
+       onkeydown={(event) => event.key === 'Enter' && copyToken()}
+       type="button"
+       class="w-full rounded-md border border-line-strong bg-plate-2 px-4 py-3 text-left transition-colors duration-120 hover:border-accent focus-ring"
+       aria-live="polite"
+      >
+       <div class="flex items-center justify-between gap-3">
+        <span
+         class={clsx(token ? 'font-mono text-sm text-paper break-all' : 'text-sm text-paper-faint')}
+        >
+         {token || 'Generate a token to reveal the value here'}
+        </span>
+        <span
+         class={clsx(copied ? 'i-tabler-check text-success shrink-0' : 'i-tabler-clipboard text-paper-faint shrink-0')}
+         aria-hidden="true"
+        ></span>
+       </div>
+      </button>
+      <p class="text-xs text-paper-faint">
+       {copied ? 'Copied to clipboard.' : 'This button copies the token instantly.'}
+      </p>
+      {#if feedback}
+       <p class="text-xs text-warning">{feedback}</p>
+      {/if}
+     </div>
+
+     <div class="border-t border-line pt-4">
+      <p class="section-label">Token security</p>
+      <ul class="mt-3 space-y-2">
+       {#each securityRules as rule (rule)}
+        <li class="flex items-start gap-2 text-sm text-paper-dim">
+         <span class="i-tabler-alert-triangle text-danger mt-0.5 shrink-0" aria-hidden="true"
+         ></span>
+         <span>{rule}</span>
+        </li>
+       {/each}
+      </ul>
+     </div>
+    </div>
+  </Card>
+
+  <section class="border-t border-line pt-6">
+   <h2 class="text-lg font-600 text-paper">Integration Checklist</h2>
+   <p class="text-sm text-paper-dim mt-1">Keep your implementation aligned with best practices</p>
+   <ul class="mt-4 space-y-3">
+    {#each integrationSteps as step (step)}
+     <li class="flex items-start gap-3 text-sm text-paper-dim">
+      <span class="i-tabler-circle-check text-success mt-0.5 shrink-0" aria-hidden="true"></span>
+      <span>{step}</span>
+     </li>
+    {/each}
+   </ul>
   </section>
 
-  <section class="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-   <Card title="Developer Resources" description="Helpful destinations for integration success">
-    {#snippet children()}
-     <ul class="space-y-4">
-      {#each resourceLinks as resource}
-       <li
-        class="flex items-start gap-3 rounded-xl border border-white/10 bg-main-darker/80 p-4 transition hover:border-primary-400/30 hover:shadow-lg"
-       >
-        <span class={clsx('text-xl', resource.accent, resource.icon)}></span>
-        <div class="flex-1 space-y-2">
-         <p class="text-sm font-semibold text-white">{resource.label}</p>
-         <p class="text-xs text-white/50">{resource.description}</p>
-         <button type="button" class="btn-link" onclick={resource.action}>Open</button>
-        </div>
-       </li>
-      {/each}
-     </ul>
-    {/snippet}
-   </Card>
+  <section class="border-t border-line pt-6">
+   <h2 class="text-lg font-600 text-paper">Developer Resources</h2>
+   <p class="text-sm text-paper-dim mt-1">Helpful destinations for integration success</p>
+   <ul class="mt-2 divide-y divide-line">
+    {#each resourceLinks as resource (resource.label)}
+     <li class="flex items-center gap-4 py-4">
+      <span class={clsx(resource.icon, 'text-lg text-paper-dim shrink-0')} aria-hidden="true"
+      ></span>
+      <div class="flex-1 min-w-0">
+       <p class="text-sm font-500 text-paper">{resource.label}</p>
+       <p class="text-xs text-paper-dim mt-0.5">{resource.description}</p>
+      </div>
+      <button type="button" class="btn-link text-sm" onclick={resource.action}>Open</button>
+     </li>
+    {/each}
+   </ul>
   </section>
  </div>
 </div>

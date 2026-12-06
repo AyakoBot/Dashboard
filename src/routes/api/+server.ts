@@ -17,10 +17,16 @@ const Body = z.object({
   .regex(/^\/(?:[a-zA-Z0-9\-_@]+(?:\/[a-zA-Z0-9\-_@]+)*)?(?:\?[a-zA-Z0-9=&\-_@]*)?$/, {
    message: 'Invalid path format (2)'
   }),
- body: z.unknown()
+ // GETs from page loads send no body; zod 4 treats a bare z.unknown() key as required.
+ body: z.unknown().optional()
 });
 
 const handler: RequestHandler = async (req) => {
+ // Only JSON is accepted; a form or text body could be sent cross-site without a preflight.
+ if (!/^application\/json\s*(;|$)/i.test(req.request.headers.get('content-type') ?? '')) {
+  return error(415, 'Content-Type must be application/json');
+ }
+
  let body: string | null = null;
  let jsonBody: unknown | null = null;
 
@@ -55,8 +61,11 @@ const handler: RequestHandler = async (req) => {
     ? JSON.stringify(validBody.data.body)
     : null,
   method: method ?? req.request.method,
-  credentials: 'include'
+  credentials: 'include',
+  // Answer before Cloudflare gives up on this origin (100 s); a chat turn is capped at 90 s.
+  signal: AbortSignal.timeout(95_000)
  }).catch((e) => {
+  if (e instanceof DOMException && e.name === 'TimeoutError') return 'timeout' as const;
   console.error('Fetch error:', e);
   if (e instanceof Error && !e.message?.includes('403')) {
    console.error('API request error:', e);
@@ -64,14 +73,24 @@ const handler: RequestHandler = async (req) => {
   return null;
  });
 
+ if (response === 'timeout') return error(504, 'No answer in time');
  if (!response) return error(500, 'Internal server error');
 
  if (!response.ok) {
   const responseText = await response.text();
   if (!responseText.includes('Required OAuth2 scope is missing')) {
-   console.log(responseText, validBody.data.body);
+   // A send body can hold a webhook URL, which is a credential; it is never logged.
+   console.log(responseText, path.endsWith('/send') ? '[body not logged]' : validBody.data.body);
   }
-  return error(response.status, response.statusText);
+  // Pass the API's own { message } through, so reasons like a failed validation reach the UI.
+  const message = (() => {
+   try {
+    return (JSON.parse(responseText) as { message?: string }).message;
+   } catch {
+    return undefined;
+   }
+  })();
+  return error(response.status, message ?? response.statusText);
  }
 
  return new Response(response.body, {

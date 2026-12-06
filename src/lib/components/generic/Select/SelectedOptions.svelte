@@ -1,5 +1,5 @@
 <script lang="ts">
- import type { RChannel, RRole, RUser } from '@ayako/bot/src/Typings/Redis';
+ import type { RChannel, RRole, RUser } from '@ayako/utility';
  import SelectedOption from './SelectedOption.svelte';
 
  const {
@@ -22,9 +22,9 @@
   {/each}
 
   {#if !single}
-   <div class="color-neutral-500 select-none pointer-events-none">{label}</div>
+   <div class="text-paper-faint select-none pointer-events-none">{label}</div>
   {/if}
  </div>
 {:else}
- <div class="color-neutral-500 select-none pointer-events-none">{label}</div>
+ <div class="text-paper-faint select-none pointer-events-none">{label}</div>
 {/if}

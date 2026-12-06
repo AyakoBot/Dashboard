@@ -13,6 +13,7 @@
  interface TabsProps {
   tabs: Tab[];
   defaultTab?: string;
+  /** Legacy variants: default/pills/glass all render the segmented control. */
   variant?: 'default' | 'pills' | 'underline' | 'glass';
   fullWidth?: boolean;
   class?: string;
@@ -26,104 +27,105 @@
   class: className = ''
  }: TabsProps = $props();
 
+ // Seeds the initial tab only, by design (uncontrolled component).
+ // svelte-ignore state_referenced_locally
  let activeTab = $state(defaultTab || tabs[0]?.id || '');
+ let tabButtons: HTMLButtonElement[] = [];
 
- const tabListClasses = clsx(
-  'flex gap-2 mb-6',
-  fullWidth && 'w-full',
-  variant === 'underline' && 'border-b border-white/10',
-  variant === 'glass' && 'p-1 glass rounded-lg',
-  className
- );
+ const segmented = $derived(variant !== 'underline');
 
- const getTabClasses = (tabId: string) => {
-  const isActive = activeTab === tabId;
+ const handleKeydown = (event: KeyboardEvent) => {
+  const current = tabs.findIndex((tab) => tab.id === activeTab);
+  let next: number;
 
-  return clsx(
-   'relative flex items-center gap-2 px-4 py-2 font-medium transition-all duration-200',
-   'focus:outline-none focus:ring-2 focus:ring-primary-500/30',
-   fullWidth && 'flex-1 justify-center',
+  switch (event.key) {
+   case 'ArrowRight':
+    next = (current + 1) % tabs.length;
+    break;
+   case 'ArrowLeft':
+    next = (current - 1 + tabs.length) % tabs.length;
+    break;
+   case 'Home':
+    next = 0;
+    break;
+   case 'End':
+    next = tabs.length - 1;
+    break;
+   default:
+    return;
+  }
 
-   variant === 'default' && [
-    'rounded-lg',
-    isActive
-     ? 'bg-primary-500 text-white shadow-lg'
-     : 'text-muted-text hover:text-main-text hover:bg-white/5'
-   ],
-
-   variant === 'pills' && [
-    'rounded-full',
-    isActive
-     ? 'bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-lg'
-     : 'text-muted-text hover:text-main-text hover:bg-white/5'
-   ],
-
-   variant === 'underline' && [
-    'pb-4',
-    isActive ? 'text-primary-400' : 'text-muted-text hover:text-main-text'
-   ],
-
-   variant === 'glass' && [
-    'rounded-md',
-    isActive
-     ? 'bg-white/10 text-main-text'
-     : 'text-muted-text hover:text-main-text hover:bg-white/5'
-   ]
-  );
+  event.preventDefault();
+  activeTab = tabs[next].id;
+  tabButtons[next]?.focus();
  };
-
- const indicatorStyle = $derived.by(() => {
-  if (variant !== 'underline') return '';
-
-  const tabIndex = tabs.findIndex((tab) => tab.id === activeTab);
-  const tabWidth = 100 / tabs.length;
-  const translateX = tabIndex * tabWidth;
-
-  return `width: ${tabWidth}%; transform: translateX(${translateX}%);`;
- });
 </script>
 
 <div class="w-full">
- <div class={tabListClasses} role="tablist">
-  {#each tabs as tab}
+ <!-- Class literals inlined into the attribute: @unocss/svelte-scoped only extracts
+      string literals that appear inside the class attribute expression itself. -->
+ <div
+  class={clsx(
+   'mb-6',
+   segmented
+    ? [
+      'gap-0.5 bg-plate-2 border border-line rounded-md p-0.5',
+      fullWidth ? 'flex w-full' : 'inline-flex'
+     ]
+    : ['flex gap-1 border-b border-line', fullWidth && 'w-full'],
+   className
+  )}
+  role="tablist"
+ >
+  {#each tabs as tab, i (tab.id)}
    <button
+    bind:this={tabButtons[i]}
+    type="button"
+    id={tab.id}
     role="tab"
     aria-selected={activeTab === tab.id}
     aria-controls={`panel-${tab.id}`}
-    class={getTabClasses(tab.id)}
+    tabindex={activeTab === tab.id ? 0 : -1}
+    class={clsx(
+     'flex items-center gap-2 text-sm font-500 select-none',
+     'transition-colors duration-120 ease-out focus-ring active:translate-y-[0.5px]',
+     fullWidth && 'flex-1 justify-center',
+     segmented && [
+      'px-3 py-1.5 rounded-sm',
+      activeTab === tab.id ? 'bg-plate-3 text-paper' : 'text-paper-dim hover:text-paper'
+     ],
+     !segmented && [
+      'px-3 py-2 -mb-px border-b-2',
+      activeTab === tab.id
+       ? 'border-accent text-paper'
+       : 'border-transparent text-paper-dim hover:text-paper'
+     ]
+    )}
     onclick={() => (activeTab = tab.id)}
+    onkeydown={handleKeydown}
    >
     {#if tab.icon}
-     <span class={clsx(tab.icon, 'text-lg')}></span>
+     <span class={clsx(tab.icon, 'text-lg')} aria-hidden="true"></span>
     {/if}
 
     {tab.label}
 
     {#if tab.badge}
-     <span
-      class={clsx('ml-2 px-1.5 py-0.5 text-xs rounded-full', 'bg-danger text-white font-bold')}
-     >
+     <span class="px-1.5 py-0.5 text-xs rounded-full bg-plate-3 text-paper-dim">
       {tab.badge}
      </span>
     {/if}
    </button>
   {/each}
-
-  {#if variant === 'underline'}
-   <div
-    class="absolute bottom-0 h-0.5 bg-primary-500 transition-all duration-300"
-    style={indicatorStyle}
-   ></div>
-  {/if}
  </div>
 
- <div class="animate-fade-in">
-  {#each tabs as tab}
+ <div>
+  {#each tabs as tab (tab.id)}
    <div
     id={`panel-${tab.id}`}
     role="tabpanel"
     aria-labelledby={tab.id}
-    class={clsx('transition-all duration-300', activeTab === tab.id ? 'block' : 'hidden')}
+    hidden={activeTab !== tab.id}
    >
     {@render tab.content()}
    </div>

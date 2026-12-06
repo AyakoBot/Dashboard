@@ -6,9 +6,11 @@
   variant?: 'primary' | 'success' | 'danger' | 'warning' | 'info' | 'neutral';
   size?: 'xs' | 'sm' | 'md' | 'lg';
   rounded?: boolean;
+  /** Legacy prop, accepted but visually inert (gradients are banned). */
   gradient?: boolean;
   icon?: string;
   iconPosition?: 'left' | 'right';
+  /** Legacy prop, accepted but visually inert (decorative pulse is banned). */
   animated?: boolean;
   class?: string;
  }
@@ -18,62 +20,45 @@
   variant = 'primary',
   size = 'sm',
   rounded = false,
-  gradient = false,
   icon = '',
   iconPosition = 'left',
-  animated = false,
   class: className = ''
  }: BadgeProps = $props();
 
- const sizeConfig = {
-  xs: 'px-1.5 py-0.5 text-xs',
-  sm: 'px-2 py-1 text-sm',
-  md: 'px-3 py-1.5 text-base',
-  lg: 'px-4 py-2 text-lg'
- };
-
- const variantStyles = {
-  primary: gradient
-   ? 'bg-gradient-to-r from-primary-500 to-primary-600 text-white'
-   : 'bg-primary-500/20 text-primary-400 border-primary-500/30',
-  success: gradient
-   ? 'bg-gradient-to-r from-success to-emerald-600 text-white'
-   : 'bg-success/20 text-success border-success/30',
-  danger: gradient
-   ? 'bg-gradient-to-r from-danger to-red-600 text-white'
-   : 'bg-danger/20 text-danger border-danger/30',
-  warning: gradient
-   ? 'bg-gradient-to-r from-warning to-amber-600 text-white'
-   : 'bg-warning/20 text-warning border-warning/30',
-  info: gradient
-   ? 'bg-gradient-to-r from-info to-blue-600 text-white'
-   : 'bg-info/20 text-info border-info/30',
-  neutral: gradient
-   ? 'bg-gradient-to-r from-main-lighter to-main-light text-white'
-   : 'bg-main-lighter text-main-text border-white/10'
- };
-
- const badgeClasses = clsx(
-  'flex items-center gap-1',
-  'inline-flex items-center gap-1.5 font-medium',
-  'border backdrop-blur-sm',
-  'transition-all duration-200',
-  sizeConfig[size],
-  variantStyles[variant],
-  rounded ? 'rounded-full' : 'rounded-lg',
-  animated && 'animate-pulse',
-  className
- );
 </script>
 
-<span class={badgeClasses}>
+<!--
+ svelte-scoped: all class strings must be literals INSIDE this the clsx call in the class attribute
+ expression (string args + object-literal keys). Script-block compositions are
+ invisible to the compiler and produce zero CSS.
+-->
+<span
+ class={clsx(
+  'inline-flex items-center gap-1 border font-500',
+  {
+   'px-1.5 py-px text-xs': size === 'xs',
+   'px-1.5 py-0.5 text-xs': size === 'sm',
+   'px-2 py-0.5 text-sm': size === 'md',
+   'px-2.5 py-1 text-sm': size === 'lg',
+   'bg-accent/15 text-accent border-accent/30': variant === 'primary',
+   'bg-success/15 text-success border-success/30': variant === 'success',
+   'bg-danger/15 text-danger border-danger/30': variant === 'danger',
+   'bg-warning/15 text-warning border-warning/30': variant === 'warning',
+   'bg-info/15 text-info border-info/30': variant === 'info',
+   'bg-plate-3 text-paper-dim border-line': variant === 'neutral',
+   'rounded-full': rounded,
+   'rounded-sm': !rounded
+  },
+  className
+ )}
+>
  {#if icon && iconPosition === 'left'}
-  <span class={clsx(icon, 'inline-block')}></span>
+  <span class={clsx(icon, 'inline-block')} aria-hidden="true"></span>
  {/if}
 
  <span>{text}</span>
 
  {#if icon && iconPosition === 'right'}
-  <span class={clsx(icon, 'inline-block')}></span>
+  <span class={clsx(icon, 'inline-block')} aria-hidden="true"></span>
  {/if}
 </span>

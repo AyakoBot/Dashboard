@@ -1,0 +1,253 @@
+<script lang="ts">
+ /**
+  * One v3 settings field, edited by kind. Each change saves on its own through the settings
+  * bridge (validate, transform, persist, onChange in Service). Simple kinds are edited inline;
+  * members, emojis and messages use the editors in ./editors. Secret fields never reach the
+  * browser and point to /settings in Discord, as do kinds without a web editor, which show
+  * their current value read-only.
+  */
+ import EmojiInput from './editors/EmojiInput.svelte';
+ import MemberPicker from './editors/MemberPicker.svelte';
+ import MessageInput from './editors/MessageInput.svelte';
+ import Select from '$lib/components/generic/Select.svelte';
+ import Switch from '$lib/components/generic/Switch.svelte';
+ import type { GETGuildPlugin } from '$lib/scripts/index.js';
+ import type { RChannel, RRole } from '@ayako/utility';
+
+ type Field = GETGuildPlugin['groups'][number]['fields'][number];
+
+ const {
+  field,
+  value,
+  roles,
+  channels,
+  saving = false,
+  error = '',
+  onsave
+ }: {
+  field: Field;
+  value: unknown;
+  roles: RRole[];
+  channels: RChannel[];
+  saving?: boolean;
+  error?: string;
+  onsave: (value: unknown) => void;
+ } = $props();
+
+ const id = $derived(`f-${field.column}`);
+ const plural = ['channels', 'roles', 'users', 'strings', 'emotes', 'mentions', 'commands'];
+ const many = $derived(field.arity === 'multi' || plural.includes(field.editor));
+
+ const kind = $derived.by(() => {
+  if (field.secret) return 'secret';
+  if (field.options?.length) return 'options';
+  switch (field.editor) {
+   case 'boolean':
+    return 'boolean';
+   case 'string':
+    return 'string';
+   case 'number':
+    return 'number';
+   case 'duration':
+    return 'duration';
+   case 'channel':
+   case 'channels':
+   case 'category':
+   case 'voice':
+    return 'channel';
+   case 'role':
+   case 'roles':
+    return 'role';
+   case 'strings':
+    return 'strings';
+   case 'user':
+   case 'users':
+    return 'member';
+   case 'emote':
+    return 'emote';
+   case 'message':
+    return 'message';
+   default:
+    return 'readonly';
+  }
+ });
+
+ const ids = $derived(
+  (Array.isArray(value) ? value : value === null || value === undefined || value === '' ? [] : [value]).map(String)
+ );
+
+ // ---- duration: stored in seconds (or milliseconds when field.ms), typed as "1d 2h 30m"
+ const units = [
+  ['w', 604800],
+  ['d', 86400],
+  ['h', 3600],
+  ['m', 60],
+  ['s', 1]
+ ] as const;
+ const formatDuration = (seconds: number) => {
+  let rest = Math.round(seconds);
+  const out: string[] = [];
+  for (const [unit, size] of units) {
+   const n = Math.floor(rest / size);
+   if (n) out.push(`${n}${unit}`);
+   rest -= n * size;
+  }
+  return out.join(' ');
+ };
+ const parseDuration = (text: string): number | null => {
+  const t = text.trim();
+  if (!t) return null;
+  if (/^\d+$/.test(t)) return Number(t);
+  let total = 0;
+  let matched = false;
+  for (const m of t.matchAll(/(\d+(?:\.\d+)?)\s*([wdhms])/gi)) {
+   matched = true;
+   total += Number(m[1]) * units.find(([u]) => u === m[2].toLowerCase())![1];
+  }
+  return matched ? Math.round(total) : NaN;
+ };
+
+ const initialText = $derived.by(() => {
+  if (kind === 'duration') {
+   const n = Number(value);
+   return value === null || value === undefined || Number.isNaN(n) ? '' : formatDuration(field.ms ? n / 1000 : n);
+  }
+  if (kind === 'strings') return Array.isArray(value) ? value.join('\n') : '';
+  return value === null || value === undefined ? '' : String(value);
+ });
+ // Writable derived: follows the saved value, holds the admin's draft in between.
+ let draft = $derived(initialText);
+ let localError = $state('');
+
+ const commitText = () => {
+  if (draft === initialText) return;
+  localError = '';
+  if (kind === 'number') {
+   if (draft.trim() === '') return onsave(null);
+   const n = Number(draft);
+   if (Number.isNaN(n)) return (localError = 'Enter a number.');
+   return onsave(n);
+  }
+  if (kind === 'duration') {
+   const seconds = parseDuration(draft);
+   if (seconds !== null && Number.isNaN(seconds)) return (localError = 'Use a duration like 90s, 15m or 1d 2h.');
+   return onsave(seconds === null ? null : field.ms ? seconds * 1000 : seconds);
+  }
+  if (kind === 'strings') {
+   return onsave(draft.split('\n').map((l) => l.trim()).filter(Boolean));
+  }
+  onsave(draft === '' ? null : draft);
+ };
+
+ const channelOptions = $derived.by(() => {
+  const types =
+   field.channelTypes ?? (field.editor === 'category' ? [4] : field.editor === 'voice' ? [2, 13] : null);
+  return types ? channels.filter((c) => types.includes(c.type)) : channels;
+ });
+
+ const encoded = $derived((field.options ?? []).map((o) => `${o.value}|||${o.label}`));
+ const decode = (opts: string[]) => opts.map((o) => o.split('|||')[0]);
+
+ const pick = (picked: string[]) => {
+  if (picked.join() === ids.join()) return;
+  onsave(many ? picked : (picked[0] ?? null));
+ };
+
+ const display = (v: unknown): string => {
+  if (v === null || v === undefined || v === '') return 'Not set';
+  if (typeof v === 'boolean') return v ? 'On' : 'Off';
+  if (Array.isArray(v)) return v.length ? v.map((x) => (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(', ') : 'Not set';
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+ };
+</script>
+
+<div class="field py-3.5 border-t border-line">
+ <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+  <label for={id} class="font-500 text-paper">{field.label}</label>
+  {#if saving}<span class="font-mono text-[0.6875rem] text-paper-faint" aria-live="polite">Saving</span>{/if}
+ </div>
+ {#if field.description}
+  <p class="mt-0.5 text-sm text-paper-dim max-w-prose whitespace-pre-line">{field.description}</p>
+ {/if}
+
+ <div class="mt-2 max-w-lg">
+  {#if kind === 'boolean'}
+   <Switch name={id} title={field.label} checked={value === true} onchange={(checked) => onsave(checked)} />
+  {:else if kind === 'string'}
+   {#if field.multiline}
+    <textarea {id} class="input-base min-h-24" value={draft} oninput={(e) => (draft = e.currentTarget.value)} onchange={commitText}></textarea>
+   {:else}
+    <input {id} class="input-base" value={draft} oninput={(e) => (draft = e.currentTarget.value)} onchange={commitText} />
+   {/if}
+  {:else if kind === 'number'}
+   <input {id} type="number" class="input-base" value={draft} oninput={(e) => (draft = e.currentTarget.value)} onchange={commitText} />
+  {:else if kind === 'duration'}
+   <input {id} class="input-base font-mono" placeholder="e.g. 15m or 1d 2h" value={draft} oninput={(e) => (draft = e.currentTarget.value)} onchange={commitText} />
+  {:else if kind === 'strings'}
+   <textarea {id} class="input-base min-h-24" placeholder="One per line" value={draft} oninput={(e) => (draft = e.currentTarget.value)} onchange={commitText}></textarea>
+  {:else if kind === 'channel'}
+   <Select
+    type="Channel"
+    {id}
+    label={field.label}
+    options={channelOptions}
+    selectedOptions={channels.filter((c) => ids.includes(c.id))}
+    maxOpts={many ? 25 : 1}
+    minOpts={0}
+    required={false}
+    searchable
+    onupdate={(picked) => pick(picked.map((c) => c.id))}
+   />
+  {:else if kind === 'role'}
+   <Select
+    type="Role"
+    {id}
+    label={field.label}
+    options={roles}
+    selectedOptions={roles.filter((r) => ids.includes(r.id))}
+    maxOpts={many ? 25 : 1}
+    minOpts={0}
+    required={false}
+    searchable
+    onupdate={(picked) => pick(picked.map((r) => r.id))}
+   />
+  {:else if kind === 'options'}
+   <Select
+    type="string"
+    {id}
+    label={field.label}
+    options={encoded}
+    selectedOptions={encoded.filter((o) => ids.includes(o.split('|||')[0]))}
+    maxOpts={many ? encoded.length : 1}
+    minOpts={0}
+    required={false}
+    onupdate={(picked) => pick(decode(picked))}
+   />
+  {:else if kind === 'member'}
+   <MemberPicker {field} {value} {roles} {channels} {saving} {error} {onsave} />
+  {:else if kind === 'emote'}
+   <EmojiInput {field} {value} {roles} {channels} {saving} {error} {onsave} />
+  {:else if kind === 'message'}
+   <MessageInput {field} {value} {roles} {channels} {saving} {error} {onsave} />
+  {:else if kind === 'secret'}
+   <p {id} class="text-sm text-paper-dim">
+    {value ? 'Set.' : 'Not set.'} Change it with <span class="chip">/settings</span> in Discord.
+   </p>
+  {:else}
+   <p {id} class="text-sm text-paper break-words">{display(value)}</p>
+   <p class="mt-0.5 text-xs text-paper-faint">Edit this with <span class="chip">/settings</span> in Discord.</p>
+  {/if}
+ </div>
+
+ <!-- EmojiInput prints its own error line. -->
+ {#if (localError || error) && kind !== 'emote'}
+  <p class="mt-1.5 text-sm text-danger" role="alert">{localError || error}</p>
+ {/if}
+ {#if field.help}
+  <details class="mt-1.5 text-sm text-paper-dim">
+   <summary class="cursor-pointer text-paper-faint hover:text-paper w-fit">{field.help.label}</summary>
+   <p class="mt-1 max-w-prose whitespace-pre-line">{field.help.text}</p>
+  </details>
+ {/if}
+</div>

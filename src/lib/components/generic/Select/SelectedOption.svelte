@@ -1,5 +1,5 @@
 <script lang="ts">
- import type { RChannel, RRole, RUser } from '@ayako/bot/src/Typings/Redis';
+ import type { RChannel, RRole, RUser } from '@ayako/utility';
 
  type Option = string | RRole | RChannel | RUser;
 
@@ -8,11 +8,6 @@
   optionClick,
   opt
  }: { single: boolean; optionClick: (opt: Option) => void; opt: Option } = $props();
-
- const intToHex = (num: number): string => {
-  return '#' + num.toString(16).padStart(6, '0')
-;
- };
 
  const isRole = (option: Option): option is RRole => {
   return typeof option !== 'string' && 'color' in option;
@@ -33,13 +28,9 @@
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
  };
 
+ /* ponytail: solid role colors only — Folio bans the old animated tri-color gradients */
  const getRoleBackground = (role: RRole): string => {
-  if (role.colors) {
-   const primary = intToRgba(role.colors.primary_color, 0.5);
-   const secondary = role.colors.secondary_color ? intToRgba(role.colors.secondary_color, 0.5) : primary;
-   const tertiary = role.colors.tertiary_color ? intToRgba(role.colors.tertiary_color, 0.5) : secondary;
-   return `linear-gradient(90deg, ${primary}, ${secondary}, ${tertiary})`;
-  }
+  if (role.colors) return intToRgba(role.colors.primary_color, 0.5);
   if (role.color) return intToRgba(role.color, 0.5);
   return 'rgba(88, 101, 242, 0.5)';
  };
@@ -71,39 +62,37 @@
 {#if single}
  <div
   class="relative w-full"
-  onclick={(e) => optionClick(opt)}
+  onclick={() => optionClick(opt)}
   onkeydown={(e) => (e.key === 'Enter' ? optionClick(opt) : undefined)}
   role="button"
   tabindex="0"
   aria-label="Toggle Select"
  >
   {#if typeof opt === 'string'}
-   <span class="text-main-text">{getDisplayString(opt)}</span>
+   <span class="text-paper">{getDisplayString(opt)}</span>
   {:else if isRole(opt)}
-   <span class="text-main-text">{opt.name}</span>
+   <span class="text-paper">{opt.name}</span>
   {:else if isChannel(opt)}
-   <span class="text-main-text">{opt.name}</span>
+   <span class="text-paper">{opt.name}</span>
   {:else if isUser(opt)}
-   <span class="text-main-text">{opt.global_name || opt.username}</span>
+   <span class="text-paper">{opt.global_name || opt.username}</span>
   {/if}
  </div>
 {:else if typeof opt === 'string'}
  <div
-  class="px-2 py-1 bg-neutral-800 rounded-md flex flex-row justify-between items-center gap-2"
+  class="focus-ring flex flex-row items-center gap-1.5 rounded-sm bg-plate-3 border border-line px-1.5 py-0.5 text-xs text-paper cursor-pointer transition-colors duration-120 hover:bg-plate-4"
   onclick={() => optionClick(opt)}
   onkeydown={(e) => (e.key === 'Enter' ? optionClick(opt) : undefined)}
   role="button"
   tabindex="0"
-  aria-label="Remove Select"
+  aria-label="Remove {getDisplayString(opt)}"
  >
-  <span class="text-main-text">{getDisplayString(opt)}</span>
-  <div class="w-4">
-   <span class="i-tabler-x block pointer-events-none select-none"></span>
-  </div>
+  <span class="truncate max-w-[200px]">{getDisplayString(opt)}</span>
+  <span class="i-tabler-x block pointer-events-none select-none" aria-hidden="true"></span>
  </div>
 {:else if isRole(opt)}
  <div
-  class="px-2 py-1 rounded-md flex flex-row items-center gap-1.5 text-white text-sm font-medium transition-all hover:scale-105 cursor-pointer"
+  class="focus-ring flex flex-row items-center gap-1.5 rounded-sm border border-line px-1.5 py-0.5 text-xs text-paper cursor-pointer"
   style:background={getRoleBackground(opt)}
   onclick={() => optionClick(opt)}
   onkeydown={(e) => (e.key === 'Enter' ? optionClick(opt) : undefined)}
@@ -112,34 +101,29 @@
   aria-label="Remove {opt.name}"
  >
   {#if opt.icon_url}
-   <img
-    src={opt.icon_url}
-    alt=""
-    class="w-4 h-4 rounded-full"
-    onerror={handleError}
-   />
+   <img src={opt.icon_url} alt="" class="w-4 h-4 rounded-full" onerror={handleError} />
   {:else if opt.unicode_emoji}
    <span>{opt.unicode_emoji}</span>
   {/if}
   <span class="truncate max-w-[200px]">{opt.name}</span>
-  <span class="i-tabler-x text-sm block pointer-events-none select-none ml-1"></span>
+  <span class="i-tabler-x block pointer-events-none select-none" aria-hidden="true"></span>
  </div>
 {:else if isChannel(opt)}
  <div
-  class="px-2 py-1 bg-primary-500:20 rounded-md flex flex-row items-center gap-1.5 text-primary-300 text-sm font-medium transition-colors hover:bg-primary-500:30 cursor-pointer"
+  class="focus-ring flex flex-row items-center gap-1.5 rounded-sm bg-plate-3 border border-line px-1.5 py-0.5 text-xs text-paper cursor-pointer transition-colors duration-120 hover:bg-plate-4"
   onclick={() => optionClick(opt)}
   onkeydown={(e) => (e.key === 'Enter' ? optionClick(opt) : undefined)}
   role="button"
   tabindex="0"
   aria-label="Remove {opt.name}"
  >
-  <span class="{getChannelIcon(opt)} text-base"></span>
+  <span class="{getChannelIcon(opt)} text-paper-dim" aria-hidden="true"></span>
   <span class="truncate max-w-[200px]">{opt.name}</span>
-  <span class="i-tabler-x text-sm block pointer-events-none select-none ml-1"></span>
+  <span class="i-tabler-x block pointer-events-none select-none" aria-hidden="true"></span>
  </div>
 {:else if isUser(opt)}
  <div
-  class="px-2 py-1 bg-primary-500:20 rounded-md flex flex-row items-center gap-1.5 text-primary-300 text-sm font-medium transition-colors hover:bg-primary-500:30 cursor-pointer"
+  class="focus-ring flex flex-row items-center gap-1.5 rounded-sm bg-plate-3 border border-line px-1.5 py-0.5 text-xs text-paper cursor-pointer transition-colors duration-120 hover:bg-plate-4"
   onclick={() => optionClick(opt)}
   onkeydown={(e) => (e.key === 'Enter' ? optionClick(opt) : undefined)}
   role="button"
@@ -153,6 +137,6 @@
    onerror={handleError}
   />
   <span class="truncate max-w-[200px]">{opt.global_name || opt.username}</span>
-  <span class="i-tabler-x text-sm block pointer-events-none select-none ml-1"></span>
+  <span class="i-tabler-x block pointer-events-none select-none" aria-hidden="true"></span>
  </div>
 {/if}

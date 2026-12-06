@@ -1,5 +1,6 @@
 <script lang="ts">
- import type { RChannel, RRole, RUser } from '@ayako/bot/src/Typings/Redis';
+ import type { RChannel, RRole, RUser } from '@ayako/utility';
+ import clsx from 'clsx';
  import OptionDisplay from './OptionDisplay.svelte';
 
  const {
@@ -45,25 +46,27 @@
  onkeydown={(e) => (e.key === 'Enter' ? optionClick(opt) : undefined)}
  role="option"
  tabindex="-1"
- class="text-left px-2 py-2 hover:bg-main-dark-hover:60 relative min-h-[44px] flex items-center"
- class:bg-main-dark-hover:60={isSelected || isActive}
- class:color-white:50={!required && !i}
+ class={clsx(
+  'relative flex min-h-11 cursor-pointer items-center px-3 py-2 pr-9 text-left text-sm transition-colors duration-120 hover:bg-plate-3',
+  isActive && 'bg-plate-3',
+  isSelected ? 'text-accent' : !required && !i ? 'text-paper-faint' : 'text-paper'
+ )}
  aria-selected={isSelected}
 >
- <span>
+ <span class="min-w-0 flex-1">
   <OptionDisplay option={opt} />
  </span>
  {#if !single}
-  <div class="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
+  <div class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
    {#if isSelected && (!!i || required)}
-    <span class="i-tabler-checkbox select-none block"></span>
+    <span class="i-tabler-checkbox select-none block" aria-hidden="true"></span>
    {:else if !!i || required}
-    <span class="i-tabler-square-dashed select-none block"></span>
+    <span class="i-tabler-square-dashed select-none block" aria-hidden="true"></span>
    {/if}
   </div>
  {:else if isSelected}
-  <div class="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
-   <span class="i-tabler-circle-check select-none block"></span>
+  <div class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+   <span class="i-tabler-circle-check select-none block" aria-hidden="true"></span>
   </div>
  {/if}
 </div>

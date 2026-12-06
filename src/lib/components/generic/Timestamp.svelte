@@ -1,7 +1,7 @@
 <script lang="ts">
  const { time, type = 'F' }: { time: number; type?: 'd' | 'D' | 't' | 'T' | 'f' | 'F' | 'R' } =
   $props();
- const date = new Date(time);
+ const date = $derived(new Date(time));
 
  const get = {
   d: () =>
@@ -19,6 +19,8 @@
    `${date.getDate()} ${date.toLocaleDateString(undefined, { month: 'long' })} ${date.getFullYear()} ${date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`,
   F: () =>
    `${date.toLocaleDateString(undefined, { weekday: 'long' })}, ${date.getDate()} ${date.toLocaleDateString(undefined, { month: 'long' })} ${date.getFullYear()} ${date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`,
+  // Relative time is computed ONCE at render and does not live-tick — deliberate,
+  // matching the original behavior (Discord-style snapshot, no interval).
   R: () => {
    const now = new Date();
    const diff = date.getTime() - now.getTime();
@@ -50,6 +52,8 @@
  };
 </script>
 
-<div class="bg-[rgba(78,80,88,0.48)] px-1 rounded-md w-fit text-shadow-none">
- <span> {get[type]()} </span>
-</div>
+<span
+ class="inline-block bg-plate-3 border border-line rounded-sm px-1.5 text-xs font-mono text-paper-dim whitespace-nowrap"
+>
+ {get[type]()}
+</span>

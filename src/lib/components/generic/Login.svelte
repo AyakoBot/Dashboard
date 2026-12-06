@@ -43,32 +43,38 @@
 </script>
 
 <form use:enhance action="/@me?/login" method="post">
- {#each scopes as scope}
-  <div class="py-2">
-   <div class="flex flex-row justify-start gap-1 items-center text-4 gap-3 group relative">
-    <i class="i-tabler-info-circle"></i>
+ <div class="divide-y divide-line">
+  {#each scopes as scope (scope.scope)}
+   <div class="py-3">
+    <div class="group relative flex items-center gap-3 text-sm text-paper">
+     <span class="i-tabler-info-circle shrink-0 text-paper-dim" aria-hidden="true"></span>
 
-    <Switch
-     checked
-     name={scope.scope}
-     title={scope.name}
-     type="y/n"
-     disabled={[OAuth2Scopes.Identify, OAuth2Scopes.Guilds].includes(scope.scope)}
-    />
+     <Switch
+      checked
+      name={scope.scope}
+      title={scope.name}
+      disabled={[OAuth2Scopes.Identify, OAuth2Scopes.Guilds].includes(scope.scope)}
+     />
 
-    <div class="tooltiptext">
-     {scope.access}
+     <div
+      role="tooltip"
+      class="panel-2 pointer-events-none invisible absolute bottom-full left-0 z-10 mb-2 w-72 p-3 text-xs leading-relaxed text-paper-dim opacity-0 transition-opacity duration-120 ease-out group-hover:visible group-hover:opacity-100"
+     >
+      {scope.access}
+     </div>
     </div>
+    <p class="mt-1 text-xs text-paper-dim">{scope.use}</p>
    </div>
-   <div class="text-3 color-alt-text">{scope.use}</div>
-  </div>
- {/each}
+  {/each}
+ </div>
 
  <div
-  class="absolute bottom-0 right-0 w-full bg-main-pre-darkest
- flex flex-row justify-end items-center gap-2 h-15 border-t-solid border-main-dark border-0.01px"
+  class="sticky bottom-0 -mx-5 -mb-5 mt-4 flex flex-row items-center justify-end gap-2 border-t border-line bg-plate-1 px-5 py-3 md:-mx-6 md:-mb-6 md:px-6"
  >
   {@render children()}
-  <button class="btn-success! mt-10 mr-5 mb-10" type="submit">Log in</button>
+  <button type="submit" class="btn-primary h-9 px-4 text-sm">
+   <span class="i-tabler-brand-discord" aria-hidden="true"></span>
+   Log in
+  </button>
  </div>
 </form>

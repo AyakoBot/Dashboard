@@ -20,30 +20,29 @@
   placeholder?: string;
   label: string;
  } = $props();
+
+ const hhmm = (d: Date) =>
+  `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
 </script>
 
-<div>
- <label for={id} class="color-main-text text-3.5 ml-1 pointer-events-none select-none top-2">
+<div class:w-fit={width === 'fit'} class:w-full={width === 'full'}>
+ <label for={id} class="block text-sm font-500 text-paper-dim mb-1.5">
   {label}
+  {#if required}
+   <span class="text-danger" aria-label="required">*</span>
+  {/if}
  </label>
 
- <div
+ <!-- Display-only value: user edits reach the server via native form submission under `name`. -->
+ <input
+  type="time"
   {id}
-  class="cursor-pointer bg-main-darker rounded-md relative flex flex-col"
-  class:w-fit={width === 'fit'}
-  class:w-full={width === 'full'}
- >
-  <input
-   type="time"
-   {name}
-   value={`${value.getHours().toString().padStart(2, '0')}:${value.getMinutes().toString().padStart(2, '0')}`}
-   min={`${min?.getHours().toString().padStart(2, '0')}:${min?.getMinutes().toString().padStart(2, '0')}`}
-   max={max
-    ? `${max.getHours().toString().padStart(2, '0')}:${max.getMinutes().toString().padStart(2, '0')}`
-    : undefined}
-   {required}
-   class="bg-transparent w-full p-2 focus:outline-none"
-   {placeholder}
-  />
- </div>
+  {name}
+  value={hhmm(value)}
+  min={min ? hhmm(min) : undefined}
+  max={max ? hhmm(max) : undefined}
+  {required}
+  {placeholder}
+  class="input-base font-mono text-sm"
+ />
 </div>

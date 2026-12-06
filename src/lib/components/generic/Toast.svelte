@@ -24,13 +24,6 @@
   info: 'i-tabler-info-circle'
  };
 
- const colorMap = {
-  success: 'border-success text-success',
-  error: 'border-danger text-danger',
-  warning: 'border-warning text-warning',
-  info: 'border-info text-info'
- };
-
  const getAriaLabel = () => {
   const labels = {
    success: 'Success notification',
@@ -47,32 +40,32 @@
  aria-live="polite"
  aria-atomic="true"
  aria-label={getAriaLabel()}
- class={clsx(
-  'flex items-center gap-3 p-4 rounded-lg min-w-[300px] max-w-[500px]',
-  'bg-main-dark border shadow-lg',
-  'animate-slide-right',
-  colorMap[type]
- )}
+ class="flex items-center gap-3 p-4 min-w-[300px] max-w-[500px] panel-2 shadow-overlay toast-enter"
 >
- <span class={clsx(iconMap[type], 'text-xl flex-shrink-0')} aria-hidden="true"></span>
- <p class="flex-1 text-main-text m-0">{message}</p>
+ <span
+  class={clsx(
+   iconMap[type],
+   type === 'success' && 'text-success',
+   type === 'error' && 'text-danger',
+   type === 'warning' && 'text-warning',
+   type === 'info' && 'text-info',
+   'text-xl flex-shrink-0'
+  )}
+  aria-hidden="true"
+ ></span>
+ <p class="flex-1 text-sm text-paper m-0">{message}</p>
  <button
   type="button"
   onclick={onClose}
   aria-label="Dismiss notification"
-  class={clsx(
-   'flex-shrink-0 p-1 rounded transition-colors duration-200',
-   'bg-transparent border-none cursor-pointer',
-   'text-alt-text hover:text-main-text',
-   'focus-visible:outline-2 focus-visible:outline-current focus-visible:outline-offset-2'
-  )}
+  class="btn-ghost flex-shrink-0 p-1"
  >
   <span class="i-tabler-x text-base" aria-hidden="true"></span>
  </button>
 </div>
 
 <style>
- @keyframes slideRight {
+ @keyframes toast-slide-in {
   from {
    transform: translateX(100%);
    opacity: 0;
@@ -83,15 +76,13 @@
   }
  }
 
- .animate-slide-right {
-  animation: slideRight 0.3s ease-out;
+ .toast-enter {
+  animation: toast-slide-in 180ms var(--ease-out);
  }
 
  @media (prefers-reduced-motion: reduce) {
-  .animate-slide-right {
+  .toast-enter {
    animation: none;
-   opacity: 1;
-   transform: translateX(0);
   }
  }
 </style>

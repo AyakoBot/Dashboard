@@ -1,6 +1,5 @@
 <script lang="ts">
  import clsx from 'clsx';
- import { onMount } from 'svelte';
 
  interface InputProps {
   required?: boolean;
@@ -35,6 +34,7 @@
   placeholder = '',
   id = Math.random().toString(36).substring(7),
   size,
+  // ponytail: variant kept for API compatibility, visually inert (Folio has one input style)
   variant = 'default',
   icon = '',
   helpText = '',
@@ -46,10 +46,7 @@
   autocomplete
  }: InputProps = $props();
 
- let focused = $state(false);
  let touched = $state(false);
- let inputElement = $state<HTMLInputElement>();
- let textareaElement = $state<HTMLTextAreaElement>();
  let queued = false;
 
  const update = () => {
@@ -62,9 +59,6 @@
    onupdate?.(value);
   }, 300);
  };
-
- const hasValue = $derived(value !== null && value !== undefined && String(value).length > 0);
- const isFloating = $derived(focused || hasValue || placeholder);
 
  const validationErrors = $derived.by(() => {
   const errors = [];
@@ -106,124 +100,88 @@
   return ids.length > 0 ? ids.join(' ') : undefined;
  });
 
- const containerClasses = $derived(
-  clsx(
-   'relative group transition-all duration-300',
-   variant === 'glass' && 'glass rounded-xl',
-   variant === 'outlined' && 'border-2 border-main-lighter rounded-lg',
-   variant === 'default' && 'bg-main-dark rounded-lg',
-   focused && !hasError && 'ring-2 ring-primary-500/30',
-   hasError && 'ring-2 ring-danger/30',
-   disabled && 'opacity-50 cursor-not-allowed',
-   className
-  )
- );
-
- const inputClasses = clsx(
-  'w-full bg-transparent text-main-text placeholder-transparent focus:outline-none transition-all duration-200',
-  'focus:ring-2 focus:ring-primary-500/30 focus:ring-offset-2 focus:ring-offset-main-dark',
-  icon ? 'pl-10 pr-4' : 'px-4',
-  size === 'paragraph' ? 'pt-6 pb-2 min-h-[96px] resize-y' : 'h-14 pt-4',
-  disabled && 'cursor-not-allowed'
- );
-
- const labelClasses = $derived(
-  clsx(
-   'absolute left-4 text-muted-text transition-all duration-200 pointer-events-none select-none',
-   icon && 'left-10',
-   isFloating ? 'top-1.5 text-xs' : 'top-4 text-base',
-   focused && !hasError && 'text-primary-400',
-   hasError && 'text-danger'
-  )
- );
-
- onMount(() => {
-  if (inputElement || textareaElement) {
-   const element = inputElement || textareaElement;
-   if (element && value) {
-    touched = false;
-   }
-  }
- });
 </script>
 
-<div class={containerClasses}>
- {#if icon}
-  <span
-   class={clsx(
-    icon,
-    'absolute left-3 top-4 text-muted-text transition-colors duration-200',
-    focused && !hasError && 'text-primary-400',
-    hasError && 'text-danger'
-   )}
-   aria-hidden="true"
-  ></span>
+<div class={clsx(className)}>
+ {#if label}
+  <label for={id} class="block text-sm font-500 text-paper-dim mb-1.5">
+   {label}
+   {#if required}
+    <span class="text-danger ml-0.5" aria-label="required">*</span>
+   {/if}
+  </label>
  {/if}
 
- {#if size === 'paragraph'}
-  <textarea
-   bind:this={textareaElement}
-   name={id}
-   {id}
-   maxlength={maxLen}
-   minlength={minLen}
-   {required}
-   {disabled}
-   {placeholder}
-   bind:value
-   class={inputClasses}
-   aria-required={required ? 'true' : undefined}
-   aria-invalid={hasError ? 'true' : undefined}
-   aria-describedby={ariaDescribedby}
-   aria-label={!label ? placeholder : undefined}
-   onfocus={() => (focused = true)}
-   onblur={() => {
-    focused = false;
-    touched = true;
-   }}
-   oninput={update}
-  ></textarea>
- {:else}
-  <input
-   bind:this={inputElement}
-   name={id}
-   {id}
-   {type}
-   maxlength={maxLen}
-   minlength={minLen}
-   max={maxVal}
-   min={minVal}
-   {required}
-   {disabled}
-   {placeholder}
-   {autocomplete}
-   bind:value
-   class={inputClasses}
-   aria-required={required ? 'true' : undefined}
-   aria-invalid={hasError ? 'true' : undefined}
-   aria-describedby={ariaDescribedby}
-   aria-label={!label ? placeholder : undefined}
-   onfocus={() => (focused = true)}
-   onblur={() => {
-    focused = false;
-    touched = true;
-   }}
-   oninput={update}
-  />
- {/if}
-
- <label for={id} class={labelClasses}>
-  {label}
-  {#if required}
-   <span class="text-danger ml-0.5" aria-label="required">*</span>
+ <div class="relative">
+  {#if icon}
+   <span
+    class={clsx(
+     icon,
+     'absolute left-3 text-paper-faint pointer-events-none',
+     size === 'paragraph' ? 'top-3' : 'top-1/2 -translate-y-1/2'
+    )}
+    aria-hidden="true"
+   ></span>
   {/if}
- </label>
+
+  {#if size === 'paragraph'}
+   <textarea
+    name={id}
+    {id}
+    maxlength={maxLen}
+    minlength={minLen}
+    {required}
+    {disabled}
+    {placeholder}
+    bind:value
+    class={clsx(
+     'input-base',
+     icon && 'pl-9',
+     size === 'paragraph' && 'min-h-24 resize-y',
+     hasError && 'border-danger'
+    )}
+    aria-required={required ? 'true' : undefined}
+    aria-invalid={hasError ? 'true' : undefined}
+    aria-describedby={ariaDescribedby}
+    aria-label={!label ? placeholder : undefined}
+    onblur={() => (touched = true)}
+    oninput={update}
+   ></textarea>
+  {:else}
+   <input
+    name={id}
+    {id}
+    {type}
+    maxlength={maxLen}
+    minlength={minLen}
+    max={maxVal}
+    min={minVal}
+    {required}
+    {disabled}
+    {placeholder}
+    {autocomplete}
+    bind:value
+    class={clsx(
+     'input-base',
+     icon && 'pl-9',
+     size === 'paragraph' && 'min-h-24 resize-y',
+     hasError && 'border-danger'
+    )}
+    aria-required={required ? 'true' : undefined}
+    aria-invalid={hasError ? 'true' : undefined}
+    aria-describedby={ariaDescribedby}
+    aria-label={!label ? placeholder : undefined}
+    onblur={() => (touched = true)}
+    oninput={update}
+   />
+  {/if}
+ </div>
 
  {#if maxLen}
   <div
    class={clsx(
-    'absolute right-2 bottom-2 text-xs transition-colors duration-200',
-    String(value ?? '').length > maxLen ? 'text-danger' : 'text-muted-text'
+    'mt-1 text-right text-xs transition-colors duration-120',
+    String(value ?? '').length > maxLen ? 'text-danger' : 'text-paper-faint'
    )}
    aria-live="polite"
    aria-atomic="true"
@@ -233,28 +191,21 @@
   </div>
  {/if}
 
- <div
-  class={clsx(
-   'absolute bottom-0 left-0 h-0.5 bg-primary-500 transition-all duration-300',
-   focused && !hasError ? 'w-full' : 'w-0'
-  )}
-  aria-hidden="true"
- ></div>
+ {#if helpText && !hasError}
+  <p id={helpTextId} class="mt-1.5 text-xs text-paper-dim">
+   {helpText}
+  </p>
+ {/if}
+
+ {#if hasError}
+  <div id={errorId} class="mt-1.5 space-y-1" role="alert" aria-live="polite">
+   <!-- keyed by index: the external error prop may duplicate a generated message -->
+   {#each validationErrors as validationError, vi (vi)}
+    <p class="text-xs text-danger flex items-center gap-1">
+     <span class="i-tabler-alert-circle text-sm" aria-hidden="true"></span>
+     {validationError}
+    </p>
+   {/each}
+  </div>
+ {/if}
 </div>
-
-{#if helpText && !hasError}
- <p id={helpTextId} class="mt-1.5 text-xs text-muted-text animate-fade-in">
-  {helpText}
- </p>
-{/if}
-
-{#if hasError}
- <div id={errorId} class="mt-1.5 space-y-1 animate-fade-in" role="alert" aria-live="polite">
-  {#each validationErrors as error}
-   <p class="text-xs text-danger flex items-center gap-1">
-    <span class="i-tabler-alert-circle text-sm" aria-hidden="true"></span>
-    {error}
-   </p>
-  {/each}
- </div>
-{/if}

@@ -1,144 +1,289 @@
 <script lang="ts">
- import Badge from '$lib/components/generic/Badge.svelte';
- import Card from '$lib/components/generic/Card.svelte';
- import Input from '$lib/components/generic/Input.svelte';
- import RPToggle from '$lib/components/layout/@me/rp-commands/RPToggle.svelte';
- import type { RUser } from '@ayako/bot/src/Typings/Redis';
- import { onMount } from 'svelte';
- import type { PageData } from './$types';
+ import { invalidateAll } from '$app/navigation';
+ import { PUBLIC_FORWARD } from '$env/static/public';
+ import Select from '$lib/components/generic/Select.svelte';
+ import Switch from '$lib/components/generic/Switch.svelte';
+ import { EVERYONE, type RPPatch } from '$lib/scripts/v3.js';
  import makeRequest from '$lib/scripts/util/makeRequest';
+ import type { RUser } from '@ayako/utility';
+ import type { PageData } from './$types';
 
  const { data }: { data: PageData } = $props();
 
- const commandEnabled: Record<string, boolean> = $state({});
+ const rp = $derived(data.state);
+ const names = $derived(rp.commands.map((c) => c.name));
+ const everyone = $derived(
+  new Set(rp.blocks.find((b) => b.target === EVERYONE)?.commands || [])
+ );
+ const people = $derived(rp.blocks.filter((b) => b.target !== EVERYONE));
+ const userById = $derived(new Map(rp.users.map((u) => [u.id, u])));
+
+ let busy = $state(false);
+ let notice = $state('');
  let search = $state('');
 
- const defaultBlocked = new Set(
-  Array.from(data.stateMap.entries())
-   .filter(([, state]) => state.users.has('0'))
-   .map(([name]) => name)
- );
+ // makeRequest drops the error body; the Server's 4xx { message } is what the user needs to see.
+ const save = async (patch: RPPatch) => {
+  busy = true;
+  notice = '';
+  const res = await fetch(PUBLIC_FORWARD, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({ method: 'PATCH', path: '/@me/rp', body: patch })
+  }).catch(() => null);
 
- onMount(() => {
-  Array.from(data.stateMap.values())
-   .filter((state) => state.users.has('0'))
-   .forEach((state) => {
-    commandEnabled[state.command] = false;
-   });
- });
-
- const checkChange = (name: string, state: boolean) => {
-  commandEnabled[name] = state;
-
-  makeRequest(
-   { command: name, enabled: state, userId: '0', path: '/@me/rp', method: 'PATCH' },
-   {},
-   fetch
-  );
+  if (!res || res.status >= 500) notice = 'No answer in time. The page now shows what is stored.';
+  else if (!res.ok) {
+   const body = (await res.json().catch(() => null)) as { message?: string } | null;
+   notice = body?.message || 'This change was not saved.';
+  }
+  await invalidateAll();
+  busy = false;
+  return !!res?.ok;
  };
 
- const totalCommands = data.commands.length;
- const blockedCount = $derived(
-  data.commands.reduce((total, command) => {
-   const current = commandEnabled[command.name];
-   if (current === undefined) return defaultBlocked.has(command.name) ? total + 1 : total;
-   return current ? total : total + 1;
-  }, 0)
+ const setEveryone = (name: string, allowed: boolean) =>
+  save({
+   target: EVERYONE,
+   commands: names.filter((n) => (n === name ? !allowed : everyone.has(n)))
+  });
+
+ const normalized = $derived(search.trim().toLowerCase());
+ const shown = $derived(
+  rp.commands.filter(
+   (c) =>
+    !normalized ||
+    c.name.toLowerCase().includes(normalized) ||
+    c.aliases.some((a) => a.toLowerCase().includes(normalized))
+  )
  );
- const allowedCount = $derived(totalCommands - blockedCount);
- const normalizedSearch = $derived(search.trim().toLowerCase());
- const filteredCommands = $derived(
-  data.commands
-   .filter((command) => {
-    if (!normalizedSearch) return true;
-    if (command.name.toLowerCase().includes(normalizedSearch)) return true;
-    return command.aliases.some((alias) => alias.toLowerCase().includes(normalizedSearch));
-   })
-   .toSorted((a, b) => a.name.localeCompare(b.name))
- );
+
+ // The person whose list is open for changing, with the unsaved choice.
+ let editing = $state<{ target: string; all: boolean; picked: string[] } | null>(null);
+ const startEdit = (target: string, commands: string[] | 'all') => {
+  editing = {
+   target,
+   all: commands === 'all',
+   // Stored names the bot no longer offers are dropped; the server refuses them.
+   picked: commands === 'all' ? [] : commands.filter((n) => names.includes(n))
+  };
+ };
+ const saveEdit = async () => {
+  if (!editing) return;
+  const { target, all, picked } = editing;
+  const ok = await save({ target, commands: all ? 'all' : names.filter((n) => picked.includes(n)) });
+  if (ok) editing = null;
+ };
+
+ let options = $state<RUser[]>([]);
+ let picked = $state<RUser[]>([]);
+ const findUsers = async (value: string) => {
+  if (/^\d{17,20}$/.test(value)) {
+   options = [
+    {
+     id: value,
+     username: value,
+     global_name: 'Add by ID',
+     discriminator: '0',
+     avatar_url: null,
+     banner_url: null
+    } as RUser
+   ];
+   return;
+  }
+  if (!value) {
+   options = [];
+   return;
+  }
+  options =
+   (await makeRequest(
+    { path: '/users/search', method: 'GET' },
+    { query: `query=${encodeURIComponent(value)}` },
+    fetch
+   )) || [];
+ };
+ // A newly blocked person starts with every command blocked, as /rp block does in Discord.
+ const blockUser = (user: RUser | undefined) => {
+  picked = [];
+  options = [];
+  if (user) save({ target: user.id, commands: 'all' });
+ };
+
+ const label = (id: string) => {
+  const u = userById.get(id);
+  return u ? (u.globalName ?? u.username) : id;
+ };
 </script>
 
-<div class="p-8">
- <div class="mx-auto max-w-6xl space-y-8">
-  <header class="space-y-4">
-   <h1 class="text-4xl font-bold text-white">Roleplay Command Protection</h1>
-   <p class="text-white/60 max-w-3xl">
-    Choose which roleplay actions others can use on you. Blocking a command also prevents you from
-    invoking it on other members.
+<svelte:head>
+ <title>RP Commands · Ayako Dashboard</title>
+</svelte:head>
+
+<div class="p-6 lg:p-10">
+ <div class="mx-auto max-w-4xl space-y-10">
+  <header>
+   <p class="font-mono text-xs uppercase tracking-wide text-accent">Personal · RP Commands</p>
+   <h1 class="mt-2 font-display text-2xl font-700 tracking-tight text-paper">RP command blocks</h1>
+   <p class="text-paper-dim mt-2 max-w-prose">
+    A block works both ways: a blocked command can neither be used on you nor by you on the other
+    person.
    </p>
   </header>
 
-  <section class="grid gap-6 lg:grid-cols-[1.2fr_0.8fr] items-start">
-   <Card title="Command Controls" description="Search, filter, and toggle individual commands">
-    <div class="space-y-6">
-     <div class="grid gap-3 sm:grid-cols-3" aria-label="Command summary">
-      <div class="rounded-xl border border-white/10 bg-white/5 p-4">
-       <p class="text-xs uppercase tracking-wide text-white/40">Total Commands</p>
-       <p class="text-2xl font-semibold text-white">{totalCommands}</p>
-      </div>
-      <div class="rounded-xl border border-success/30 bg-success/10 p-4">
-       <p class="text-xs uppercase tracking-wide text-success/70">Allowed</p>
-       <p class="text-2xl font-semibold text-white">{allowedCount}</p>
-      </div>
-      <div class="rounded-xl border border-warning/30 bg-warning/10 p-4">
-       <p class="text-xs uppercase tracking-wide text-warning/70">Blocked</p>
-       <p class="text-2xl font-semibold text-white">{blockedCount}</p>
-      </div>
-     </div>
+  {#if notice}
+   <p class="panel p-3 text-sm text-warning" role="alert">{notice}</p>
+  {/if}
 
-     <div class="relative">
-      <input
-       type="text"
-       class="w-full rounded-xl border border-white/15 bg-black/30 px-10 py-3 text-sm text-white/80 placeholder-white/30 transition focus:border-primary-400/50 focus:outline-none focus:ring-2 focus:ring-primary-400/20"
-       placeholder="Search by command or alias"
-       bind:value={search}
-      />
-      <span
-       class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/30 i-tabler-search"
-      ></span>
-     </div>
-     <p class="text-xs text-white/40">
-      Showing {filteredCommands.length} of {totalCommands} commands
-     </p>
+  <section class="space-y-3">
+   <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 class="text-lg font-600 text-paper">Blocked people</h2>
+    <p class="text-xs text-paper-faint">{people.length} blocked</p>
+   </div>
 
-     {#if filteredCommands.length}
-      <div class="grid gap-4 md:grid-cols-2">
-       {#each filteredCommands as command (command.name)}
-        <RPToggle
-         {command}
-         {checkChange}
-         {commandEnabled}
-         defaultBlocked={defaultBlocked.has(command.name)}
-         users={[...(data.stateMap.get(command.name)?.users || [])]
-          .map((userId) => data.users?.find((u) => u.id === userId))
-          .filter((user): user is RUser => !!user)}
-        />
-       {/each}
+   <Select
+    maxOpts={1}
+    minOpts={0}
+    required={false}
+    searchable={true}
+    type="User"
+    label="Block someone"
+    ontyping={findUsers}
+    onupdate={(value) => blockUser(value[0])}
+    options={options.filter((o) => !people.some((p) => p.target === o.id))}
+    bind:selectedOptions={picked}
+   />
+
+   {#if people.length}
+    <div class="panel divide-y divide-line">
+     {#each people as block (block.target)}
+      {@const user = userById.get(block.target)}
+      <div class="p-4">
+       <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-3">
+         {#if user?.avatarUrl}
+          <img
+           src={user.avatarUrl}
+           alt=""
+           width="32"
+           height="32"
+           class="h-8 w-8 shrink-0 rounded-full object-cover"
+          />
+         {:else}
+          <div
+           class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-plate-3 text-xs text-paper-dim"
+          >
+           {label(block.target).slice(0, 2).toUpperCase()}
+          </div>
+         {/if}
+         <div class="min-w-0">
+          <p class="truncate text-sm font-500 text-paper">{label(block.target)}</p>
+          <p class="truncate text-xs text-paper-faint">
+           {block.commands === 'all'
+            ? 'All commands'
+            : `${block.commands.join(', ')} (${block.commands.length} of ${names.length})`}
+          </p>
+         </div>
+        </div>
+        <div class="flex shrink-0 gap-2">
+         <button
+          type="button"
+          class="btn-ghost px-2.5 py-1 text-xs"
+          disabled={busy}
+          onclick={() =>
+           editing?.target === block.target
+            ? (editing = null)
+            : startEdit(block.target, block.commands)}
+         >
+          {editing?.target === block.target ? 'Close' : 'Change'}
+         </button>
+         <button
+          type="button"
+          class="btn-danger-quiet px-2.5 py-1 text-xs"
+          disabled={busy}
+          onclick={() => save({ target: block.target, commands: null })}
+         >
+          Unblock
+         </button>
+        </div>
+       </div>
+
+       {#if editing?.target === block.target}
+        <div class="mt-3 space-y-3 border-t border-line pt-3">
+         <label class="flex items-center gap-2 text-sm text-paper">
+          <input type="checkbox" bind:checked={editing.all} />
+          All commands
+         </label>
+         {#if !editing.all}
+          <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+           {#each names as name (name)}
+            <label class="flex items-center gap-2 text-sm text-paper-dim">
+             <input type="checkbox" value={name} bind:group={editing.picked} />
+             {name}
+            </label>
+           {/each}
+          </div>
+         {/if}
+         <button
+          type="button"
+          class="btn-primary px-3 py-1.5 text-sm"
+          disabled={busy || (!editing.all && !editing.picked.length)}
+          onclick={saveEdit}
+         >
+          Save
+         </button>
+        </div>
+       {/if}
       </div>
-     {:else}
-      <div class="rounded-xl border border-white/10 bg-white/5 p-6 text-center text-white/50">
-       <p class="text-sm">No commands match your search.</p>
-      </div>
-     {/if}
+     {/each}
     </div>
-   </Card>
+   {:else}
+    <p class="text-sm text-paper-faint">You have not blocked anyone.</p>
+   {/if}
+  </section>
 
-   <Card title="How blocking works" description="Tips for keeping your RP experience comfortable">
-    <ul class="space-y-3 text-sm text-white/60">
-     <li class="flex items-start gap-3">
-      <span class="i-tabler-shield-check text-success"></span>
-      <span>Blocked commands are disabled for everyone—including you.</span>
-     </li>
-     <li class="flex items-start gap-3">
-      <span class="i-tabler-user-off text-warning"></span>
-      <span>Use the user picker inside each command to exempt specific people.</span>
-     </li>
-     <li class="flex items-start gap-3">
-      <span class="i-tabler-device-floppy text-info"></span>
-      <span>Changes are saved instantly—no additional confirmation required.</span>
-     </li>
-    </ul>
-   </Card>
+  <section class="space-y-3">
+   <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 class="text-lg font-600 text-paper">Blocked for everyone</h2>
+    <p class="text-xs text-paper-faint">{names.filter((n) => everyone.has(n)).length} of {names.length} blocked</p>
+   </div>
+
+   <div class="relative">
+    <input
+     type="text"
+     class="input-base pl-9 text-sm"
+     placeholder="Search by command or alias"
+     bind:value={search}
+    />
+    <span
+     class="i-tabler-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-paper-faint"
+     aria-hidden="true"
+    ></span>
+   </div>
+
+   {#if shown.length}
+    <div class="panel divide-y divide-line">
+     {#each shown as command (command.name)}
+      <div class="flex items-center justify-between gap-3 p-4">
+       <div class="min-w-0">
+        <p class="text-sm font-600 text-paper">{command.name}</p>
+        {#if command.aliases.length}
+         <p class="mt-0.5 truncate font-mono text-xs text-paper-faint">
+          {command.aliases.join(', ')}
+         </p>
+        {/if}
+       </div>
+       <Switch
+        name={command.name}
+        checked={!everyone.has(command.name)}
+        disabled={busy}
+        onchange={(allowed) => setEveryone(command.name, allowed)}
+       />
+      </div>
+     {/each}
+    </div>
+   {:else}
+    <p class="text-sm text-paper-faint">No commands match your search.</p>
+   {/if}
   </section>
  </div>
 </div>

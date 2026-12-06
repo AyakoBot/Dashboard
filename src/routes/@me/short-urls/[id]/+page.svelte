@@ -2,7 +2,6 @@
  import { afterNavigate } from '$app/navigation';
  import { page } from '$app/state';
  import Badge from '$lib/components/generic/Badge.svelte';
- import Card from '$lib/components/generic/Card.svelte';
  import Timestamp from '$lib/components/generic/Timestamp.svelte';
  import makeRequest from '$lib/scripts/util/makeRequest';
  import { onMount } from 'svelte';
@@ -31,48 +30,41 @@
  const shortLink = $derived(page.params?.id ? `https://wzxy.org/${page.params.id}` : '');
 </script>
 
+<svelte:head>
+ <title>Short URL Analytics · Ayako Dashboard</title>
+</svelte:head>
+
 <div class="space-y-4">
  <div class="flex flex-wrap items-center gap-2">
   <Badge text="Analytics" variant="info" icon="i-tabler-chart-line" />
   <Badge text={shortLink.replace('https://', '')} variant="neutral" />
  </div>
 
- <Card title="Usage Timeline" description="Latest visits sorted from newest to oldest">
-  {#await uses}
-   <div class="flex items-center gap-2 text-sm text-white/50">
-    <span class="i-tabler-loader-2 animate-spin"></span>
-    <span>Fetching usage…</span>
-   </div>
-  {:then history}
-   {#if history?.length}
-    <div class="rounded-2xl border border-white/10 shadow-inner space-y-3">
-     {#each history.toSorted((a, b) => b.timestamp - a.timestamp) as use, index}
-      <div
-       class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-black/20 px-4 py-3"
-      >
-       <div class="flex items-center gap-3 text-sm text-white/70">
-        <span
-         class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-xs text-white/60"
-        >
-         #{index + 1}
-        </span>
-        <span class="font-medium text-white/80">
-         <Timestamp time={use.timestamp} />
-        </span>
-       </div>
-       <span class="rounded-full bg-white/10 px-3 py-1 text-xs text-white/60">
-        <Timestamp time={use.timestamp} type="R" />
-       </span>
-      </div>
-     {/each}
-    </div>
-   {:else}
-    <p class="text-sm text-white/40">
-     No visits recorded yet. Share your link and check back soon.
-    </p>
-   {/if}
-  {:catch error}
-   <p class="text-sm text-danger">{error.message}</p>
-  {/await}
- </Card>
+ {#await uses}
+  <div class="flex items-center gap-2 text-sm text-paper-dim">
+   <span class="i-tabler-loader-2 animate-spin" aria-hidden="true"></span>
+   <span>Fetching usage…</span>
+  </div>
+ {:then history}
+  {#if history?.length}
+   <ol class="border-t border-line divide-y divide-line">
+    {#each history.toSorted((a, b) => b.timestamp - a.timestamp) as use, index (index)}
+     <li class="flex flex-wrap items-center justify-between gap-3 py-2.5">
+      <span class="flex items-center gap-3">
+       <span class="w-8 shrink-0 font-mono text-xs text-paper-faint">#{index + 1}</span>
+       <Timestamp time={use.timestamp} />
+      </span>
+      <Timestamp time={use.timestamp} type="R" />
+     </li>
+    {/each}
+   </ol>
+  {:else}
+   <p class="text-sm text-paper-dim">No visits recorded yet. Share your link and check back soon.</p>
+  {/if}
+ {:catch error}
+  <p class="flex items-center gap-2 text-sm text-danger">
+   <span class="i-tabler-alert-triangle" aria-hidden="true"></span>
+   <span>{error.message}</span>
+  </p>
+ {/await}
 </div>

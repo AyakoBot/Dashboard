@@ -1,5 +1,5 @@
 <script lang="ts">
- import type { RChannel, RRole, RUser } from '@ayako/bot/src/Typings/Redis';
+ import type { RChannel, RRole, RUser } from '@ayako/utility';
 
  const {
   option
@@ -55,7 +55,7 @@
 
 <div class="flex flex-row items-center gap-2 w-full">
  {#if typeof option === 'string'}
-  <span class="text-main-text">{getDisplayString(option)}</span>
+  <span class="truncate">{getDisplayString(option)}</span>
  {:else if isRole(option)}
   <div class="flex items-center gap-2 flex-1 min-w-0">
    {#if option.icon_url}
@@ -73,18 +73,13 @@
      style:background-color={getRoleColor(option)}
     ></div>
    {/if}
-   <span class="text-main-text truncate flex-1">{option.name}</span>
-   {#if option.member_count !== undefined}
-    <span class="text-muted-text text-xs flex-shrink-0 flex items-center gap-1">
-     <span class="i-tabler-users text-sm"></span>
-     {option.member_count}
-    </span>
-   {/if}
+   <span class="truncate flex-1">{option.name}</span>
   </div>
  {:else if isChannel(option)}
   <div class="flex items-center gap-2 flex-1 min-w-0">
-   <span class="{getChannelIcon(option)} text-base text-muted-text flex-shrink-0"></span>
-   <span class="text-main-text truncate flex-1">{option.name}</span>
+   <span class="{getChannelIcon(option)} text-base text-paper-dim flex-shrink-0" aria-hidden="true"
+   ></span>
+   <span class="truncate flex-1">{option.name}</span>
   </div>
  {:else if isUser(option)}
   <div class="flex items-center gap-2 flex-1 min-w-0">
@@ -94,11 +89,11 @@
     class="w-6 h-6 rounded-full flex-shrink-0"
     onerror={handleError}
    />
-   <span class="text-main-text truncate flex-1">
+   <span class="truncate flex-1">
     {option.global_name || option.username}
    </span>
    {#if option.global_name && option.username}
-    <span class="text-muted-text text-xs flex-shrink-0">({option.username})</span>
+    <span class="text-paper-dim text-xs flex-shrink-0">({option.username})</span>
    {/if}
   </div>
  {/if}

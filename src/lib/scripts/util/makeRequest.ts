@@ -12,6 +12,7 @@ const makeRequest = async <
  replaceArgs: Record<EndpointArgMap[P], string> & { query?: string },
  fetchFn: typeof fetch
 ): Promise<EndpointMap[M][P] | null> => {
+ const started = performance.now();
  const r = await fetchFn(PUBLIC_FORWARD, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -34,7 +35,7 @@ const makeRequest = async <
  const text = await r.text().catch(() => '');
 
  if (r.ok) {
-  console.log(`${body.method} ${body.path} responded with: ${r.status}`);
+  console.log(`${body.method} ${body.path} responded with: ${r.status} in ${Math.round(performance.now() - started)} ms`);
   if (!text) return null;
   return JSON.parse(text) as EndpointMap[M][P] | null;
  }

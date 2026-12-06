@@ -7,10 +7,7 @@ export const load: PageServerLoad = async (event) => {
  await event.parent();
 
  const code = event.url.searchParams.get('code');
- const userId = event.cookies.get('discord-id');
-
- if (!code && userId) redirect(307, '/');
- if (!code) return;
+ if (!code) redirect(307, '/');
 
  const state = event.url.searchParams.get('state');
 
@@ -24,7 +21,11 @@ export const load: PageServerLoad = async (event) => {
   }
  );
 
- if (!res.ok) throw redirect(307, '/login');
+ // Back to the sign-in page; /login itself only handles Discord's return.
+ if (!res.ok) throw redirect(307, '/');
+ // A `state` marks a guild's custom client (the RP command grant). The API keeps that token,
+ // but it is no dashboard session, so it never replaces the cookies.
+ if (state) throw redirect(307, '/');
 
  const json = (await res.json()) as GETLogin;
 

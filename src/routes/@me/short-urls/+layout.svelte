@@ -1,6 +1,5 @@
 <script lang="ts">
  import { page } from '$app/state';
- import Badge from '$lib/components/generic/Badge.svelte';
  import Card from '$lib/components/generic/Card.svelte';
  import { type Snippet } from 'svelte';
  import type { LayoutServerData } from './$types';
@@ -14,55 +13,56 @@
  const topUrl = $derived(urls.toSorted((a, b) => b.uses - a.uses)[0]);
 </script>
 
-<div class="p-8">
- <div class="mx-auto max-w-6xl space-y-8">
-  <header class="space-y-4">
-   <h1 class="text-4xl font-bold text-white">Short Link Studio</h1>
-   <p class="text-white/60 max-w-3xl">
-    Manage your personal short URLs, review engagement metrics, and inspect usage history without
-    leaving the dashboard.
+<svelte:head>
+ <title>Short URLs · Ayako Dashboard</title>
+</svelte:head>
+
+<div class="p-6 lg:p-10">
+ <div class="mx-auto max-w-4xl space-y-10">
+  <header>
+   <p class="font-mono text-xs uppercase tracking-wide text-accent">PERSONAL · SHORT URLS</p>
+   <h1 class="font-display text-2xl font-700 tracking-tight text-paper mt-1">Short URLs</h1>
+   <p class="text-paper-dim mt-2 max-w-prose">
+    Manage your personal short URLs, review their usage, and inspect visit history without leaving
+    the dashboard.
    </p>
   </header>
 
-  <section class="grid gap-6 items-start lg:grid-cols-[1.2fr_0.8fr]">
+  <section class="grid items-start gap-6 lg:grid-cols-[1.2fr_0.8fr]">
    <Card title="Your Short Links" description="Copy-ready links with quick access to analytics">
-    <div class="space-y-6">
-     <div class="grid gap-3 sm:grid-cols-3" aria-label="Short URL summary">
-      <div class="rounded-xl border border-white/10 bg-white/5 p-4">
-       <p class="text-xs uppercase tracking-wide text-white/40">Active Links</p>
-       <p class="text-2xl font-semibold text-white">{urls.length}</p>
-      </div>
-      <div class="rounded-xl border border-white/10 bg-white/5 p-4">
-       <p class="text-xs uppercase tracking-wide text-white/40">Total Uses</p>
-       <p class="text-2xl font-semibold text-white">{totalUses}</p>
-      </div>
-      <div class="rounded-xl border border-white/10 bg-white/5 p-4">
-       <p class="text-xs uppercase tracking-wide text-white/40">Average Uses</p>
-       <p class="text-2xl font-semibold text-white">{avgUses}</p>
-      </div>
+    <div class="space-y-5">
+     <div class="flex flex-wrap gap-x-6 gap-y-2" aria-label="Short URL summary">
+      <p class="flex items-baseline gap-2 text-sm">
+       <span class="section-label">Active Links</span>
+       <span class="font-mono text-paper">{urls.length}</span>
+      </p>
+      <p class="flex items-baseline gap-2 text-sm">
+       <span class="section-label">Total Uses</span>
+       <span class="font-mono text-paper">{totalUses}</span>
+      </p>
+      <p class="flex items-baseline gap-2 text-sm">
+       <span class="section-label">Average Uses</span>
+       <span class="font-mono text-paper">{avgUses}</span>
+      </p>
      </div>
 
      {#if topUrl}
-      <div class="rounded-xl border border-primary-400/20 bg-primary-500/10 p-4">
-       <p class="text-xs uppercase tracking-wide text-primary-200">Top performer</p>
-       <p class="mt-2 text-sm text-primary-100">
-        wzxy.org/{topUrl.id} · {topUrl.uses} uses
-       </p>
-      </div>
+      <p class="flex flex-wrap items-baseline gap-2 text-sm">
+       <span class="section-label">Top performer</span>
+       <span class="font-mono text-paper-dim">wzxy.org/{topUrl.id} · {topUrl.uses} uses</span>
+      </p>
      {/if}
 
      {#if urls.length}
-      <div class="space-y-4">
+      <div class="border-t border-line divide-y divide-line">
        {#each urls as url (url.id)}
         <ShortUrl {url} selected={selectedId === url.id} />
        {/each}
       </div>
      {:else}
-      <div class="rounded-xl border border-white/10 bg-white/5 p-6 text-center text-white/50">
-       <p class="text-sm">
-        No short links yet. Contact the Ayako team to enable URL shortening for your account.
-       </p>
-      </div>
+      <p class="border-t border-line pt-4 text-sm text-paper-dim">
+       No short links yet. Contact the Ayako team to enable URL shortening for your account.
+      </p>
      {/if}
     </div>
    </Card>
@@ -76,9 +76,9 @@
     {#if selectedId}
      {@render children()}
     {:else}
-     <div class="space-y-3 text-sm text-white/60">
+     <div class="space-y-3 text-sm text-paper-dim">
       <p>Select a short link to view recent visits, timestamps, and relative usage.</p>
-      <p class="text-white/40">
+      <p class="text-paper-faint">
        Pro tip: keep these analytics open while sharing your link to spot new hits in real time.
       </p>
      </div>

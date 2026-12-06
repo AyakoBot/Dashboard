@@ -1,44 +1,49 @@
 <script lang="ts">
+ import { PUBLIC_FORWARD } from '$env/static/public';
  import Timestamp from '$lib/components/generic/Timestamp.svelte';
- import makeRequest from '$lib/scripts/util/makeRequest';
- import type { GETResponse } from '@ayako/server/src/routes/v1/@me/reminders/+server';
+ import { addNotification } from '$lib/components/layout/NotificationToast.svelte';
+ import type { ReminderItem } from '$lib/scripts/v3.js';
 
- const { reminder, ondelete }: { reminder: GETResponse[number]; ondelete: (id: number) => void } =
+ const { reminder, ondelete }: { reminder: ReminderItem; ondelete: (id: number) => void } =
   $props();
 
- const del = () => {
-  ondelete(reminder.id);
+ let busy = $state(false);
 
-  makeRequest(
-   { method: 'DELETE', path: '/@me/reminders/:reminderId' },
-   { reminderId: String(reminder.id) },
-   fetch
-  );
+ // makeRequest cannot tell a 204 from a failure, so the answer is read here.
+ const del = async () => {
+  busy = true;
+  const res = await fetch(PUBLIC_FORWARD, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({ method: 'DELETE', path: `/@me/reminders/${reminder.id}` })
+  }).catch(() => null);
+  busy = false;
+
+  if (res?.ok) return ondelete(reminder.id);
+  const body = (await res?.json().catch(() => null)) as { message?: string } | null;
+  addNotification({
+   type: 'error',
+   title: 'Reminder not deleted',
+   message: body?.message || 'The reminder could not be deleted. Try again later.'
+  });
  };
 </script>
 
-<div class="bg-main-dark b-1px b-solid b-main-darkest rounded-md p-2 mb-2">
- <div class="flex flex-row items-center gap-2 justify-between">
-  <div class="flex flex-row gap-1 items-center">
-   <div
-    class="transition-all duration-100 ease-in-out group relative btn-extra-danger-outlined min-w-0 p-0"
-   >
-    <i
-     class="i-tabler-x block"
-     onclick={del}
-     onkeydown={(e) => e.key === 'Enter' && del()}
-     tabindex="0"
-     role="button"
-     aria-label="Delete"
-    ></i>
-    <span class="tooltiptext">Delete</span>
-   </div>
-   <span>{reminder.reason}</span>
-  </div>
+<div class="flex flex-wrap items-center justify-between gap-3 p-3">
+ <p class="min-w-0 flex-1 break-words text-sm text-paper">{reminder.reason}</p>
 
-  <div class="flex flex-row gap-1">
-   <Timestamp time={reminder.endTime} type="R" />
-   (<Timestamp time={reminder.endTime} type="f" />)
-  </div>
+ <div class="flex shrink-0 flex-wrap items-center gap-2">
+  <Timestamp time={reminder.endTime} type="R" />
+  <Timestamp time={reminder.endTime} type="f" />
+  <button
+   type="button"
+   class="btn-danger-quiet px-2 py-1 text-sm"
+   aria-label="Delete"
+   title="Delete"
+   disabled={busy}
+   onclick={del}
+  >
+   <span class="i-tabler-x block" aria-hidden="true"></span>
+  </button>
  </div>
 </div>

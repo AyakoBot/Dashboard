@@ -8,6 +8,7 @@
   rootMargin?: string;
   placeholder?: Snippet;
   children: Snippet;
+  /** 'scale' is legacy — it maps to fade (scale transitions are banned by DESIGN.md §4). */
   transition?: 'fade' | 'fly' | 'scale' | 'none';
   duration?: number;
   delay?: number;
@@ -21,7 +22,7 @@
   placeholder,
   children,
   transition = 'fade',
-  duration = 300,
+  duration = 240,
   delay = 0,
   once = true,
   class: className = ''
@@ -35,7 +36,6 @@
  onMount(() => {
   if (!container) return;
 
-  // Set up Intersection Observer
   observer = new IntersectionObserver(
    (entries) => {
     entries.forEach((entry) => {
@@ -61,7 +61,6 @@
 
   observer.observe(container);
 
-  // Cleanup
   return () => {
    if (observer) {
     observer.disconnect();
@@ -73,9 +72,8 @@
  const getTransition = (node: HTMLElement) => {
   switch (transition) {
    case 'fly':
-    return fly(node, { y: 20, duration, delay });
+    return fly(node, { y: 4, duration, delay });
    case 'scale':
-    return { duration, delay, css: (t: number) => `transform: scale(${t}); opacity: ${t}` };
    case 'fade':
    default:
     return fade(node, { duration, delay });
@@ -83,10 +81,9 @@
  };
 </script>
 
-<div bind:this={container} class={clsx('lazy-load-container', className)}>
+<div bind:this={container} class={clsx('min-h-[1px]', className)}>
  {#if !hasBeenVisible && placeholder}
-  <!-- Placeholder content while loading -->
-  <div class="lazy-load-placeholder">
+  <div class="bg-plate-2 rounded-md">
    {@render placeholder()}
   </div>
  {/if}
@@ -101,23 +98,3 @@
   {/if}
  {/if}
 </div>
-
-<style>
- .lazy-load-container {
-  min-height: 1px; /* Ensure container has height for observer */
- }
-
- .lazy-load-placeholder {
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
- }
-
- @keyframes pulse {
-  0%,
-  100% {
-   opacity: 1;
-  }
-  50% {
-   opacity: 0.5;
-  }
- }
-</style>

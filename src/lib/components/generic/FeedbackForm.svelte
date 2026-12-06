@@ -1,6 +1,6 @@
 <script lang="ts">
  import clsx from 'clsx';
- import { scale, fade } from 'svelte/transition';
+ import { fade, fly } from 'svelte/transition';
 
  interface FeedbackFormProps {
   isOpen?: boolean;
@@ -25,10 +25,10 @@
  let isMinimized = $state(false);
 
  const feedbackTypes = [
-  { value: 'bug', label: 'Bug Report', icon: 'i-tabler-bug', color: 'danger' },
-  { value: 'feature', label: 'Feature Request', icon: 'i-tabler-bulb', color: 'primary' },
-  { value: 'improvement', label: 'Improvement', icon: 'i-tabler-trending-up', color: 'success' },
-  { value: 'other', label: 'Other', icon: 'i-tabler-message', color: 'info' }
+  { value: 'bug', label: 'Bug Report' },
+  { value: 'feature', label: 'Feature Request' },
+  { value: 'improvement', label: 'Improvement' },
+  { value: 'other', label: 'Other' }
  ];
 
  const handleSubmit = async () => {
@@ -66,132 +66,106 @@
 <svelte:window onkeydown={handleKeydown} />
 
 {#if isOpen}
- <!-- Floating Feedback Button/Widget -->
- <div
-  class={clsx(
-   'fixed bottom-6 right-6 z-50',
-   'transition-all duration-300 ease-out',
-   isMinimized ? 'w-14 h-14' : 'w-96'
-  )}
-  transition:scale={{ duration: 300 }}
- >
+ <div class="fixed bottom-6 right-6 z-50" transition:fly={{ y: 4, duration: 180 }}>
   {#if isMinimized}
-   <!-- Minimized State -->
+   <!-- Minimized state -->
    <button
     onclick={() => (isMinimized = false)}
-    class={clsx(
-     'w-14 h-14 rounded-full',
-     'bg-primary-500 hover:bg-primary-600',
-     'flex items-center justify-center',
-     'shadow-xl hover:shadow-2xl',
-     'transform transition-all duration-200 hover:scale-110',
-     'group'
-    )}
+    class="btn-secondary h-11 w-11 rounded-full"
+    aria-label="Expand feedback form"
    >
-    <span class="i-tabler-message-circle text-white text-xl"></span>
-
-    <!-- Pulse animation -->
-    <div class="absolute inset-0 rounded-full bg-primary-400 opacity-30 animate-ping"></div>
+    <span class="i-tabler-message-circle text-lg" aria-hidden="true"></span>
    </button>
   {:else}
-   <!-- Expanded Form -->
-   <div
-    class={clsx(
-     'w-full rounded-2xl',
-     'glass backdrop-blur-xl',
-     'border border-white/10',
-     'shadow-2xl',
-     'overflow-hidden'
-    )}
-    transition:fade={{ duration: 200 }}
-   >
+   <!-- Expanded form -->
+   <div class="panel shadow-overlay w-80 overflow-hidden" transition:fade={{ duration: 180 }}>
     <!-- Header -->
-    <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
-     <h3 class="font-semibold text-white flex items-center gap-2">
-      <span class="i-tabler-message-report text-primary-400"></span>
+    <div class="flex items-center justify-between border-b border-line px-4 py-3">
+     <h3 class="flex items-center gap-2 text-sm font-600 text-paper">
+      <span class="i-tabler-message-report text-accent" aria-hidden="true"></span>
       Send Feedback
      </h3>
-     <div class="flex items-center gap-2">
+     <div class="flex items-center gap-1">
       <button
        onclick={() => (isMinimized = true)}
-       class="text-white/50 hover:text-white transition-colors"
+       class="btn-ghost h-8 w-8 rounded-sm"
        aria-label="Minimize"
       >
-       <span class="i-tabler-minus text-lg"></span>
+       <span class="i-tabler-minus" aria-hidden="true"></span>
       </button>
       {#if onClose}
-       <button
-        onclick={onClose}
-        class="text-white/50 hover:text-white transition-colors"
-        aria-label="Close"
-       >
-        <span class="i-tabler-x text-lg"></span>
+       <button onclick={onClose} class="btn-ghost h-8 w-8 rounded-sm" aria-label="Close">
+        <span class="i-tabler-x" aria-hidden="true"></span>
        </button>
       {/if}
      </div>
     </div>
 
-    <!-- Form Content -->
+    <!-- Form content -->
     <form
      onsubmit={(e) => {
       e.preventDefault();
       handleSubmit();
      }}
-     class="p-4 space-y-4"
+     class="space-y-4 p-4"
     >
-     <!-- Feedback Type -->
-     <div>
-      <fieldset>
-       <legend class="block text-xs font-medium text-white/70 mb-2"> What's this about? </legend>
-       <div class="grid grid-cols-2 gap-2">
-        {#each feedbackTypes as type}
-         <button
-          type="button"
-          onclick={() => (feedbackType = type.value as FeedbackData['type'])}
+     <!-- Feedback type -->
+     <fieldset>
+      <legend class="mb-2 text-sm font-500 text-paper">What's this about?</legend>
+      <div class="grid grid-cols-2 gap-2">
+       {#each feedbackTypes as type (type.value)}
+        <button
+         type="button"
+         onclick={() => (feedbackType = type.value as FeedbackData['type'])}
+         aria-pressed={feedbackType === type.value}
+         class={clsx(
+          'btn-secondary justify-start gap-1.5 px-2.5 py-2 text-xs',
+          feedbackType === type.value && 'border-accent text-accent'
+         )}
+        >
+         <!-- Icon classes stay static literals so svelte-scoped UnoCSS compiles them. -->
+         <span
           class={clsx(
-           'p-2 rounded-lg text-xs font-medium',
-           'transition-all duration-200',
-           'flex items-center gap-1.5',
-           feedbackType === type.value
-            ? 'bg-primary-500/20 text-primary-300 border border-primary-400/30'
-            : 'bg-white/5 text-white/70 hover:bg-white/10 border border-white/10'
+           'shrink-0',
+           type.value === 'bug' && 'i-tabler-bug',
+           type.value === 'feature' && 'i-tabler-bulb',
+           type.value === 'improvement' && 'i-tabler-trending-up',
+           type.value === 'other' && 'i-tabler-message'
           )}
-         >
-          <span class={clsx(type.icon, 'text-sm')}></span>
-          {type.label}
-         </button>
-        {/each}
-       </div>
-      </fieldset>
-     </div>
+          aria-hidden="true"
+         ></span>
+         {type.label}
+        </button>
+       {/each}
+      </div>
+     </fieldset>
 
      <!-- Rating -->
-     <div>
-      <fieldset>
-       <legend class="block text-xs font-medium text-white/70 mb-2">
-        How would you rate your experience?
-       </legend>
-       <div class="flex gap-2">
-        {#each [1, 2, 3, 4, 5] as star}
-         <button
-          type="button"
-          onclick={() => (rating = star)}
-          aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
-          class={clsx(
-           'text-2xl transition-all duration-200 transform hover:scale-110',
-           rating >= star ? 'text-amber-400' : 'text-white/20 hover:text-white/40'
-          )}
-         >
-          <span class={rating >= star ? 'i-tabler-star-filled' : 'i-tabler-star'}></span>
-         </button>
-        {/each}
-       </div>
-      </fieldset>
-     </div>
+     <fieldset>
+      <legend class="mb-2 text-sm font-500 text-paper">How would you rate your experience?</legend>
+      <div class="flex gap-1">
+       {#each [1, 2, 3, 4, 5] as star (star)}
+        <button
+         type="button"
+         onclick={() => (rating = star)}
+         aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
+         class={clsx(
+          'focus-ring flex h-8 w-8 items-center justify-center rounded-sm text-lg transition-colors duration-120 ease-out',
+          rating >= star ? 'text-warning' : 'text-paper-faint hover:text-paper-dim'
+         )}
+        >
+         <span
+          class={rating >= star ? 'i-tabler-star-filled' : 'i-tabler-star'}
+          aria-hidden="true"
+         ></span>
+        </button>
+       {/each}
+      </div>
+     </fieldset>
 
      <!-- Message -->
      <div>
-      <label for="feedback-message" class="block text-xs font-medium text-white/70 mb-2">
+      <label for="feedback-message" class="mb-2 block text-sm font-500 text-paper">
        Tell us more
       </label>
       <textarea
@@ -200,80 +174,46 @@
        required
        rows="3"
        placeholder="Share your thoughts, report an issue, or suggest an improvement..."
-       class={clsx(
-        'w-full px-3 py-2 rounded-lg text-sm',
-        'bg-white/5 border border-white/10',
-        'text-white placeholder-white/40',
-        'focus:bg-white/10 focus:border-primary-400/50',
-        'transition-all duration-200',
-        'resize-none'
-       )}
+       class="input-base resize-none text-sm"
       ></textarea>
      </div>
 
      <!-- Email (optional) -->
      <div>
-      <label for="feedback-email" class="block text-xs font-medium text-white/70 mb-2">
+      <label for="feedback-email" class="mb-2 block text-sm font-500 text-paper">
        Email (optional)
-       <span class="text-white/40 ml-1">for follow-up</span>
+       <span class="font-400 text-paper-faint">for follow-up</span>
       </label>
       <input
        id="feedback-email"
        type="email"
        bind:value={email}
        placeholder="your@email.com"
-       class={clsx(
-        'w-full px-3 py-2 rounded-lg text-sm',
-        'bg-white/5 border border-white/10',
-        'text-white placeholder-white/40',
-        'focus:bg-white/10 focus:border-primary-400/50',
-        'transition-all duration-200'
-       )}
+       class="input-base text-sm"
       />
      </div>
 
-     <!-- Submit Button -->
+     <!-- Submit -->
      <button
       type="submit"
       disabled={isSubmitting || !message.trim()}
-      class={clsx(
-       'w-full px-4 py-2.5 rounded-lg font-medium',
-       'bg-primary-500 hover:bg-primary-600',
-       'text-white shadow-lg',
-       'transform transition-all duration-200',
-       'hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed',
-       'flex items-center justify-center gap-2'
-      )}
+      class="btn-primary w-full px-4 py-2 text-sm"
      >
       {#if isSubmitting}
-       <span class="i-tabler-loader-2 animate-spin"></span>
+       <span class="i-tabler-loader-2 animate-spin" aria-hidden="true"></span>
        Sending...
       {:else}
-       <span class="i-tabler-send"></span>
+       <span class="i-tabler-send" aria-hidden="true"></span>
        Send Feedback
       {/if}
      </button>
     </form>
 
     <!-- Footer -->
-    <div class="px-4 py-2 bg-white/5 text-center">
-     <p class="text-xs text-white/40">Your feedback helps us improve</p>
+    <div class="border-t border-line bg-plate-2 px-4 py-2 text-center">
+     <p class="text-xs text-paper-faint">Your feedback helps us improve</p>
     </div>
    </div>
   {/if}
  </div>
 {/if}
-
-<style>
- @keyframes ping {
-  75%,
-  100% {
-   transform: scale(2);
-   opacity: 0;
-  }
- }
-
- .animate-ping {
-  animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
- }
-</style>

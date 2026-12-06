@@ -2,42 +2,19 @@
 <html lang="en">
  <head>
   <meta charset="utf-8" />
-  <meta property="twitter:image" content="/favicon.webp" />
-  <meta property="og:image" content="/favicon.webp" />
-  <meta property="og:image:secure_url" content="/favicon.webp" />
   <link rel="icon" type="image/png" href="/favicon.webp" />
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
   <link rel="apple-touch-icon" href="/favicon.webp" />
   <title>Ayako | Dashboard</title>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="color-scheme" content="dark only" />
-  <meta name="theme-color" content="#b0ff00" />
-  <meta
-   name="description"
-   content="Ayako provides you with tons of optimized and easy to use features for your Discord experience."
+  <meta name="theme-color" content="#1b2d23" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+   href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=IBM+Plex+Mono:wght@400;500&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+   rel="stylesheet"
   />
-  <meta
-   name="twitter:description"
-   content="Ayako provides you with tons of optimized and easy to use features for your Discord experience."
-  />
-  <meta
-   name="keywords"
-   content="Ayako,Discord,DiscordBot,Moderation,AutoModeration,Chat,Fun,AntiSpam,Free,Spam,Help,Auto,Giveaway,Categories,Category"
-  />
-  <meta property="og:site_name" content="AyakoBot.com" />
-  <meta property="og:title" content="Ayako" />
-  <meta property="twitter:title" content="Ayako" />
-  <meta property="og:image:width" content="982" />
-  <meta property="og:image:height" content="1016" />
-  <meta property="og:image:type" content="image/png" />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://ayakobot.com/" />
-  <meta
-   property="og:description"
-   content="Ayako provides you with tons of optimized and easy to use features for your Discord experience."
-  />
-
-  <link rel="canonical" href="https://ayakobot.com/" />
   <!-- Cookie Consent by FreePrivacyPolicy.com https://www.FreePrivacyPolicy.com -->
   <script
    type="text/javascript"
@@ -113,9 +90,18 @@
   >
   <!-- End Cookie Consent by FreePrivacyPolicy.com https://www.FreePrivacyPolicy.com -->
 
-  <a href="#" id="open_preferences_center">
+  %unocss-svelte-scoped.global% %sveltekit.head%
+ </head>
+
+ <body data-sveltekit-preload-data>
+  <script>
+   0;
+  </script>
+  <!-- Cookie preferences opener: must live in <body>; an <a> inside <head> breaks head parsing -->
+  <a href="#" id="open_preferences_center" aria-label="Cookie preferences">
    <img
     src="/images/Privacy.webp"
+    alt=""
     height="32"
     width="32"
     style="
@@ -129,14 +115,6 @@
     "
    />
   </a>
-
-  %unocss-svelte-scoped.global% %sveltekit.head%
- </head>
-
- <body data-sveltekit-preload-data>
-  <script>
-   0;
-  </script>
   <noscript>
    <h1>Please enable JavaScript to view this Website</h1>
   </noscript>

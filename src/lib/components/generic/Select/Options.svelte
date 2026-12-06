@@ -1,6 +1,7 @@
 <script lang="ts">
+ import { fly } from 'svelte/transition';
  import Option from './Option.svelte';
- import type { RChannel, RRole, RUser } from '@ayako/bot/src/Typings/Redis';
+ import type { RChannel, RRole, RUser } from '@ayako/utility';
  type TOption = RUser | RChannel | RRole | string;
 
  const {
@@ -10,7 +11,8 @@
   required,
   selectedOptions,
   optionClick,
-  selectSearch
+  selectSearch,
+  listboxId
  }: {
   expanded: boolean;
   options: TOption[];
@@ -19,13 +21,14 @@
   selectedOptions: TOption[];
   optionClick: (opt: TOption) => void;
   selectSearch: string;
+  listboxId: string;
  } = $props();
 
  let activeIndex = $state(0);
  let listboxElement: HTMLDivElement | null = $state(null);
 
  const filter = (o: TOption) => {
-  if (typeof o === 'string') return o.toLowerCase().includes(selectSearch);
+  if (typeof o === 'string') return o.toLowerCase().includes(selectSearch.toLowerCase());
 
   return true;
  };
@@ -76,13 +79,14 @@
  <div
   bind:this={listboxElement}
   role="listbox"
-  id={`listbox-${Math.random().toString(36).substring(7)}`}
-  class="absolute top-full right-1/2 translate-x-1/2 bg-main-dark:80 backdrop-blur-sm b-1px b-solid b-main-darkest w-full z-100 rounded-md max-h-50 scroll-auto of-x-hidden select-none"
+  id={listboxId}
+  class="panel-2 shadow-overlay absolute top-full left-0 z-100 mt-1 w-full max-h-64 overflow-y-auto select-none"
   onkeydown={handleKeyDown}
   tabindex="-1"
   aria-activedescendant={`option-${activeIndex}`}
+  transition:fly={{ y: 4, duration: 180 }}
  >
-  {#each filteredOptions as opt, i}
+  {#each filteredOptions as opt, i (i)}
    <Option
     {i}
     {required}
