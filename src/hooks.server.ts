@@ -59,8 +59,17 @@ export const handle: Handle = async ({ event, resolve }) => {
  // Signed out, or a token the API no longer takes: the sign-in page and Discord's return
  // stay reachable, and /api answers 401 by itself.
  if (id === null) {
-  if (route === '/' || route === '/login' || route === '/api') return resolve(event);
-  return new Response(null, { status: 307, headers: { Location: '/' } });
+  // The sign-in form posts to /@me?/login, which only builds Discord's authorize link.
+  // SvelteKit runs the first query key that starts with a slash, so it has to be the only one.
+  const actionKeys = [...event.url.searchParams.keys()].filter((key) => key.startsWith('/'));
+  const signInAction =
+   route === '/@me' &&
+   event.request.method === 'POST' &&
+   actionKeys.length === 1 &&
+   actionKeys[0] === '/login';
+  if (route === '/' || route === '/login' || route === '/api' || signInAction) return resolve(event);
+  // 303, so a refused POST is not sent again to the sign-in page.
+  return new Response(null, { status: 303, headers: { Location: '/' } });
  }
 
  if (id === undefined) return plain(503, 'Your account could not be checked. Try again in a moment.');
