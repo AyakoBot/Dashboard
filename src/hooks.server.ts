@@ -9,13 +9,18 @@ import { type Handle } from '@sveltejs/kit';
  * A deployment without the variable lets nobody in, so a missing or lost setting never opens
  * it by accident. The dev server is open when the variable is unset.
  *
+ * The setting is read from the running deployment, or else from the build: Cloudflare keeps
+ * build variables and runtime variables apart, and either place works.
+ *
  * The id is the one the API names for the session token. The discord-id cookie is never
  * trusted here, since a browser can set it to anything. This locks the dashboard only: the
  * API answers whoever holds a valid token.
  */
 // Every run of 17 to 20 digits counts as an id, so quotes, spaces or line breaks around the
 // ids in the setting do not matter.
-const allowedIds = () => new Set((env.ALLOWED_USER_IDS ?? '').match(/[0-9]{17,20}/g) ?? []);
+declare const __ALLOWED_USER_IDS__: string;
+const setting = () => env.ALLOWED_USER_IDS?.trim() || __ALLOWED_USER_IDS__.trim();
+const allowedIds = () => new Set(setting().match(/[0-9]{17,20}/g) ?? []);
 
 // ponytail: per-instance memory, so a removed id keeps its access for up to five minutes.
 const seen = new Map<string, { id: string; name: string; until: number }>();
@@ -47,7 +52,7 @@ const plain = (status: number, text: string) =>
  new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 
 export const handle: Handle = async ({ event, resolve }) => {
- const open = env.ALLOWED_USER_IDS?.trim() === '*' || (dev && !env.ALLOWED_USER_IDS?.trim());
+ const open = setting() === '*' || (dev && !setting());
  const allowed = allowedIds();
  const route = event.route.id;
  // Unknown paths have no route and show the 404 page, which holds nothing.
@@ -82,7 +87,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   403,
   allowed.size
    ? `This dashboard is in closed testing. The Discord account ${who} is not on the list. You were signed out.`
-   : `This dashboard is in closed testing and no account is on its list yet. You were signed out of ${who}.`
+   : `This dashboard is in closed testing and no account is on its list yet. You were signed out of ${who}. ${setting() ? 'ALLOWED_USER_IDS holds no Discord ID.' : 'ALLOWED_USER_IDS is not set for this deployment.'}`
  );
  // A Response built here does not carry cookies set on the event, so they are cleared by hand.
  for (const name of sessionCookies) {
