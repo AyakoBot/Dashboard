@@ -1,10 +1,13 @@
+import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import { PUBLIC_API } from '$env/static/public';
 import { type Handle } from '@sveltejs/kit';
 
 /**
- * Closed testing. With ALLOWED_USER_IDS set (Discord user ids, comma separated) only those
- * accounts get past the sign-in page. Unset or empty, the dashboard is open to everyone.
+ * Closed testing. ALLOWED_USER_IDS holds Discord user ids, comma separated, and only those
+ * accounts get past the sign-in page. "*" opens the dashboard to everyone.
+ * A deployment without the variable lets nobody in, so a missing or lost setting never opens
+ * it by accident. The dev server is open when the variable is unset.
  *
  * The id is the one the API names for the session token. The discord-id cookie is never
  * trusted here, since a browser can set it to anything. This locks the dashboard only: the
@@ -43,10 +46,11 @@ const plain = (status: number, text: string) =>
  new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 
 export const handle: Handle = async ({ event, resolve }) => {
+ const open = env.ALLOWED_USER_IDS?.trim() === '*' || (dev && !env.ALLOWED_USER_IDS?.trim());
  const allowed = allowedIds();
  const route = event.route.id;
  // Unknown paths have no route and show the 404 page, which holds nothing.
- if (!allowed.size || !route) return resolve(event);
+ if (open || !route) return resolve(event);
 
  const token = event.cookies.get('discord-token');
  const id = token ? await whoIs(token) : null;

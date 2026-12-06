@@ -3,11 +3,18 @@
  import Bloom from '$lib/components/design/Bloom.svelte';
  import Sprig from '$lib/components/design/Sprig.svelte';
  import Tape from '$lib/components/design/Tape.svelte';
+ import LoadingSpinner from '$lib/components/generic/LoadingSpinner.svelte';
  import { ui } from '$lib/stores/ui.svelte.js';
+ import { page } from '$app/state';
+
+ // Discord's return lands on /?reload=true without the session cookies; the layout then loads
+ // the page again with them. Until that happens the sheet says so, instead of asking to sign in.
+ const returning = $derived(page.url.searchParams.has('reload'));
+ const failed = $derived(page.url.searchParams.has('failed'));
 </script>
 
 <svelte:head>
- <title>Sign in · Ayako Dashboard</title>
+ <title>{returning ? 'Signing in' : 'Sign in'} · Ayako Dashboard</title>
 </svelte:head>
 
 <div class="relative min-h-full grid place-items-center px-5 py-16 overflow-hidden">
@@ -17,7 +24,17 @@
  <section class="on-sheet slip relative w-full max-w-md px-7 pt-9 pb-7 -rotate-[0.6deg]" aria-labelledby="signin-title">
   <Tape class="-top-2.5 left-1/2 -ml-9" angle={-3} />
   <p class="label-sheet">Ayako · Dashboard</p>
+  {#if returning}
+   <h1 id="signin-title" class="mt-2 font-display text-[2rem] font-600 leading-tight">Signing you in</h1>
+   <div class="mt-3 flex items-center gap-3 text-[1.0625rem] leading-relaxed text-quill-soft">
+    <LoadingSpinner size="sm" color="current" label="Signing in" />
+    <p>Loading your servers.</p>
+   </div>
+  {:else}
   <h1 id="signin-title" class="mt-2 font-display text-[2rem] font-600 leading-tight">Sign in to continue</h1>
+  {#if failed}
+   <p class="mt-3 font-500 text-petal-ink" role="alert">Discord did not complete the sign-in. Try again.</p>
+  {/if}
   <p class="mt-3 text-[1.0625rem] leading-relaxed text-quill-soft">
    The dashboard uses your Discord account to find the servers you manage.
   </p>
@@ -32,6 +49,7 @@
    </button>
    <a href="https://ayakobot.com/privacy" class="link-quill text-sm">Privacy</a>
   </div>
+  {/if}
  </section>
 </div>
 
