@@ -40,9 +40,10 @@
    {#each kept as line (line)}<li>{line}</li>{/each}
   </ul>
 
-  <p class="mt-4 text-[0.95rem] leading-normal text-quill-soft">
-   Ayako keeps the conversation for 7 days after its last message. What DeepSeek keeps follows its own terms.
-   <a href="https://ayakobot.com/privacy" target="_blank" rel="noopener noreferrer" class="text-petal-ink underline decoration-petal/50 underline-offset-3 hover:decoration-petal focus-ring">Privacy policy</a>
+  <p class="mt-4 text-[0.95rem] leading-normal text-quill-soft">Ayako keeps the conversation for 7 days after its last message.</p>
+  <p class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.95rem] leading-normal">
+   <a href="https://ayakobot.com/privacy" target="_blank" rel="noopener noreferrer" class="text-petal-ink underline decoration-petal/50 underline-offset-3 hover:decoration-petal focus-ring">Ayako's privacy policy</a>
+   <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html" target="_blank" rel="noopener noreferrer" class="text-petal-ink underline decoration-petal/50 underline-offset-3 hover:decoration-petal focus-ring">DeepSeek's privacy policy</a>
   </p>
 
   <button bind:this={agree} type="button" class="btn-petal mt-4 min-h-10 px-5 text-base focus-ring" onclick={onagree}>
