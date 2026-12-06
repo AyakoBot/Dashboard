@@ -7,6 +7,17 @@
  * @unocss/svelte-scoped emits an empty global block in production builds.
  */
 
+/*
+ * The resets sit in a cascade layer, so every rule outside it wins whatever the load order.
+ * A production build loads this file after the components' CSS; unlayered, the reset's
+ * [type='button'] background then beat utilities such as bg-accent.
+ */
+@import '@unocss/reset/eric-meyer.css' layer(reset);
+@import '@unocss/reset/normalize.css' layer(reset);
+@import '@unocss/reset/sanitize/assets.css' layer(reset);
+@import '@unocss/reset/sanitize/sanitize.css' layer(reset);
+@import '@unocss/reset/tailwind.css' layer(reset);
+
 :root {
  /* Mirrors of the UnoCSS tokens for plain-CSS and scoped <style> use */
  --plate-0: #22372b;
