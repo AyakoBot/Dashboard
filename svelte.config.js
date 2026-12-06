@@ -17,6 +17,10 @@ const config = {
   // If your environment is not supported or you settled on a specific environment, switch out the adapter.
   // See https://kit.svelte.dev/docs/adapters for more information about adapters.
   adapter: adapter(),
+  // Type imports of API route responses; the Dashboard has no package dependency on the Server.
+  alias: {
+   '@ayako/server': '../../packages/Server'
+  },
   csrf: {
    trustedOrigins: ['*']
   }

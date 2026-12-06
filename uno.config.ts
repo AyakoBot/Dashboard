@@ -1,162 +1,45 @@
 import presetRemToPx from '@unocss/preset-rem-to-px';
-import {
- defineConfig,
- presetIcons,
- presetTypography,
- presetUno,
- presetWebFonts,
- transformerDirectives,
- transformerVariantGroup
-} from 'unocss';
-import presetAnimations from 'unocss-preset-animations';
+import { defineConfig, presetIcons, presetUno } from 'unocss';
 
+/**
+ * "Folio" design system, the dashboard side of the Website's "Herbarium Folio".
+ * See DESIGN.md (normative) and /@me/designs.
+ *
+ * The Website is paper pages with occasional green plates; the dashboard is the deep-green
+ * plate (plate-0..4 surfaces, paper text) with the chat as the one paper sheet laid on it
+ * (sheet-*, quill-*, petal, leaf).
+ *
+ * LAW for agents editing this file:
+ * - These are the ONLY colours of the app, contrast-checked as documented in DESIGN.md §1.
+ *   Never add a colour without updating DESIGN.md and /@me/designs in the same change.
+ * - Global tokens, keyframes and the --un-* transform defaults live in src/routes/main.css,
+ *   NOT in Uno preflights: @unocss/svelte-scoped emits an empty global block in production.
+ * - The safelist exists ONLY for icon names built from runtime data.
+ */
 export default defineConfig({
  safelist: [
-  'flex',
-  'items-center',
-  'justify-center',
-  'gap-1',
-  // Accessibility utilities
-  'sr-only',
-  'not-sr-only',
-  'focus-visible-ring',
-  'focus-visible-ring-white',
-  'min-h-[44px]',
-  'min-w-[44px]',
-  // Mobile responsive utilities
-  'lg:hidden',
-  'lg:block',
-  'lg:sticky',
-  'md:hidden',
-  'md:block',
-  'md:relative',
-  'md:rounded-2xl',
-  'md:rounded-xl',
-  'md:items-center',
-  'md:p-4',
-  'md:max-h-[90vh]',
-  'sm:grid-cols-2',
-  'sm:grid-cols-3',
-  'lg:grid-cols-3',
-  'lg:grid-cols-4',
-  'fixed',
-  'inset-0',
-  'z-30',
-  'z-40',
-  'z-50',
-  'z-[9999]',
-  'transform',
-  'transition-transform',
-  'duration-200',
-  'duration-300',
-  'ease-out',
-  'translate-x-0',
-  '-translate-x-full',
-  'translate-y-0',
-  'translate-y-full',
-  'max-lg:-translate-x-full',
-  'items-end',
-  'md:items-center',
-  'bottom-0',
-  'left-0',
-  'right-0',
-  'rounded-t-3xl',
-  'backdrop-blur-sm',
-  'md:scale-95',
-  // Switch component classes
-  'h-6',
-  'w-10',
-  'h-4',
-  'w-4',
-  'translate-x-4',
-  'h-8',
-  'w-13',
-  'h-6',
-  'w-6',
-  'translate-x-5',
-  'h-9',
-  'w-15',
-  'h-7',
-  'w-7',
-  'translate-x-7',
-  'translate-x-0',
-  'h-2',
-  'w-2',
-  'h-3',
-  'w-3',
-  'h-3.5',
-  'w-3.5',
-  'h-4',
-  'w-4',
-  'left-0.5',
-  'top-0.5',
-  'bg-main-lighter',
-  'bg-primary-500',
-  // Color system classes for design page
-  'bg-primary-50',
-  'bg-primary-100',
-  'bg-primary-200',
-  'bg-primary-300',
-  'bg-primary-400',
-  'bg-primary-500',
-  'bg-primary-600',
-  'bg-primary-700',
-  'bg-primary-800',
-  'bg-primary-900',
-  'bg-main-darkest',
-  'bg-main-pre-darkest',
-  'bg-main-darker',
-  'bg-main-dark',
-  'bg-main-dark-hover',
-  'bg-main',
-  'bg-main-light',
-  'bg-main-lighter',
-  'bg-main-lightest',
-  'bg-accent-purple',
-  'bg-accent-pink',
-  'bg-accent-cyan',
-  'bg-accent-emerald',
-  'bg-accent-amber',
-  'bg-accent-coral',
-  'bg-primary',
-  'bg-secondary',
-  'bg-danger',
-  'bg-success',
-  'bg-warning',
-  'bg-info',
-  'bg-blurple',
-  'bg-check-checked',
-  'bg-check-unchecked',
-  'bg-fake-white',
-  'text-main-text-active',
-  'text-main-text',
-  'text-alt-text',
-  'text-muted-text',
-  // Padding classes
-  'p-3',
-  'p-4',
-  'p-6',
-  'p-8',
-  'p-10',
-  // Rounded and background classes
-  'rounded-lg',
-  'bg-white/[0.02]',
-  // Icons
+  // Icons referenced from data objects (sidebar/category/nav definitions).
   'i-tabler-layout-dashboard',
   'i-tabler-bell',
+  'i-tabler-bell-plus',
   'i-tabler-terminal-2',
   'i-tabler-link',
+  'i-tabler-link-plus',
   'i-tabler-palette',
   'i-tabler-settings',
+  'i-tabler-settings-cog',
   'i-tabler-search',
   'i-tabler-chevron-right',
   'i-tabler-chevron-left',
+  'i-tabler-chevron-down',
+  'i-tabler-chevron-up',
   'i-tabler-menu-2',
   'i-tabler-x',
   'i-tabler-grid-dots',
   'i-tabler-logout',
   'i-tabler-login',
   'i-tabler-home',
+  'i-tabler-home-2',
   'i-tabler-file-text',
   'i-tabler-key',
   'i-tabler-crown',
@@ -165,24 +48,21 @@ export default defineConfig({
   'i-tabler-star',
   'i-tabler-star-filled',
   'i-tabler-clipboard',
-  'i-tabler-home-2',
   'i-tabler-arrow-left',
+  'i-tabler-arrow-up',
   'i-tabler-lock',
   'i-tabler-ghost-2',
   'i-tabler-exclamation-circle',
   'i-tabler-shield-x',
   'i-tabler-clock-pause',
   'i-tabler-server-off',
+  'i-tabler-server-2',
   'i-tabler-tool',
   'i-tabler-bug',
   'i-tabler-alert-triangle',
   'i-tabler-info-circle',
   'i-tabler-coffee',
   'i-tabler-gavel',
-  'i-tabler-server-2',
-  'i-tabler-chevron-down',
-  'i-tabler-chevron-up',
-  'i-tabler-arrow-up',
   'i-tabler-heart-filled',
   'i-tabler-code',
   'i-tabler-check',
@@ -193,11 +73,9 @@ export default defineConfig({
   'i-tabler-loader-2',
   'i-tabler-circle-check',
   'i-tabler-ban',
-  // Guild sidebar icons
   'i-tabler-scale',
   'i-tabler-shield',
   'i-tabler-trophy',
-  'i-tabler-crown',
   'i-tabler-thumb-up',
   'i-tabler-user-check',
   'i-tabler-robot',
@@ -206,16 +84,13 @@ export default defineConfig({
   'i-tabler-eye-off',
   'i-tabler-clock',
   'i-tabler-bulb',
-  'i-tabler-shield-check',
   'i-tabler-heart',
   'i-tabler-microphone',
   'i-tabler-user-pause',
   'i-tabler-hash',
-  'i-tabler-users',
   'i-tabler-award',
   'i-tabler-list-check',
   'i-tabler-shield-lock',
-  'i-tabler-shield-x',
   'i-tabler-virus',
   'i-tabler-hammer',
   'i-tabler-text-wrap',
@@ -223,8 +98,6 @@ export default defineConfig({
   'i-tabler-list',
   'i-tabler-rocket',
   'i-tabler-gift',
-  'i-tabler-bell',
-  'i-tabler-link',
   'i-tabler-shopping-cart',
   'i-tabler-package',
   'i-tabler-user-plus',
@@ -233,31 +106,13 @@ export default defineConfig({
   'i-tabler-pin',
   'i-tabler-mood-smile',
   'i-tabler-square',
-  'i-tabler-chevron-right',
-  'i-tabler-chevron-down',
-  // Link styling classes for markdown
-  'text-primary',
-  'hover:text-primary/80',
-  'underline',
-  'decoration-primary/60',
-  'underline-offset-2',
-  'font-medium',
-  'transition-colors',
-  // Animation classes
-  'animate-fade-in',
-  'transition-all',
-  'duration-300',
-  'ease-out',
-  'hover:scale-105',
-  'active:scale-95',
-  'shadow-lg',
-  'shadow-xl',
-  'hover:shadow-primary/25',
-  'border-2',
-  'border-primary/20',
-  'border-primary',
-  'bg-size-200%',
-  'animate-gradient-shift'
+  'i-tabler-volume',
+  'i-tabler-folder',
+  'i-tabler-messages',
+  'i-tabler-trending-up',
+  'i-tabler-message',
+  'i-tabler-user-x',
+  'i-tabler-search-off'
  ],
  theme: {
   breakpoints: {
@@ -268,247 +123,126 @@ export default defineConfig({
    xl: '1280px',
    '2xl': '1536px'
   },
-  animation: {
-   durations: {
-    fast: 'var(--animation-duration-fast, 150ms)',
-    normal: 'var(--animation-duration-normal, 300ms)',
-    slow: 'var(--animation-duration-slow, 500ms)'
-   }
+  fontFamily: {
+   sans: "'Spectral', Georgia, 'Times New Roman', serif",
+   display: "'Fraunces', Georgia, 'Times New Roman', serif",
+   mono: "'IBM Plex Mono', 'Courier New', monospace",
+   hand: "'Caveat', 'Segoe Script', cursive"
   },
   colors: {
-   /* Modern Color System */
+   /* Plate: the dashboard ground (deep green, the Website's plate family) */
+   'plate-0': '#22372b' /* page */,
+   'plate-1': '#1b2d23' /* raised: rail, sidebars, bars */,
+   'plate-2': '#2a4335' /* panel and input fill */,
+   'plate-3': '#33503e' /* hover fill */,
+   'plate-4': '#4a6a52' /* pressed fill, hairlines */,
+   line: '#4a6a52b3' /* plate-4 @ 70%, decorative hairlines */,
+   'line-strong': '#7d9a7f' /* input borders, 4.1:1 on plate-0 */,
+
+   /* Text on plate */
+   paper: '#f6efdf' /* 11.1:1 on plate-0 */,
+   'paper-dim': '#cfcdbb' /* 7.9:1 */,
+   'paper-faint': '#a3b48c' /* 5.7:1, labels and placeholders */,
+
+   /* The accent on plate: petal, lightened for the dark ground */
+   accent: '#e0a48f' /* 6.0:1 on plate-0, and plate-0 text on it 6.0:1 */,
+   'accent-bright': '#ecbcab',
+   'accent-deep': '#c98a74',
+
+   /* Semantics on plate: text, icon and border tints only */
+   success: '#a9c98c',
+   warning: '#dcb860',
+   danger: '#f2937f',
+   info: '#9cc5cf',
+
+   /* Sheet: the paper the chat, slips and cards are drawn on (the Website's paper family) */
+   sheet: '#f6efdf',
+   'sheet-warm': '#f0e5cc',
+   'sheet-deep': '#e6d7b4',
+   quill: '#2c2618' /* 13.1:1 on sheet */,
+   'quill-soft': '#6b5f45' /* 5.5:1 on sheet */,
+   'quill-faint': '#a3967a' /* decorative only, 2.6:1 */,
+   petal: '#b3543f' /* ornament and large text only */,
+   'petal-ink': '#a04534' /* primary button fill and small petal text; sheet on it 5.4:1 */,
+   'petal-deep': '#8a3a2b',
+   'petal-soft': '#d99f8c',
+   leaf: '#5d7a48',
+   'leaf-soft': '#93a877',
+   moss: '#2f4a33' /* 8.5:1 on sheet; focus ring on paper */,
+   gold: '#a8842f',
+   'gold-soft': '#cfa955',
+
+   /* Discord brand: the "Continue with Discord" OAuth button ONLY */
    blurple: '#5865f2',
-
-   /* Primary Palette */
-   'primary-50': '#eef0ff',
-   'primary-100': '#dde1ff',
-   'primary-200': '#bbc3ff',
-   'primary-300': '#8e99ff',
-   'primary-400': '#5c69eb',
-   'primary-500': '#3644d9',
-   'primary-600': '#2732b3',
-   'primary-700': '#1f2690',
-   'primary-800': '#1a2177',
-   'primary-900': '#181f63',
-
-   /* Neutral/Background Colors */
-   'main-darkest': '#0f0f0f',
-   'main-pre-darkest': '#131313',
-   'main-darker': '#1a1a1a',
-   'main-dark': '#1f1f1f',
-   'main-dark-hover': '#2a2a2a',
-   main: '#262626',
-   'main-light': '#2d2d2d',
-   'main-lighter': '#333333',
-   'main-lightest': '#404040',
-
-   /* Text Colors */
-   'main-text-active': '#ffffff',
-   'main-text': '#e4e4e7',
-   'alt-text': '#a1a1aa',
-   'muted-text': '#71717a',
-
-   /* Accent Colors */
-   'accent-purple': '#a855f7',
-   'accent-pink': '#ec4899',
-   'accent-cyan': '#06b6d4',
-   'accent-emerald': '#10b981',
-   'accent-amber': '#f59e0b',
-   'accent-coral': '#fb7185',
-
-   /* Semantic Colors - WCAG AA Compliant */
-   primary: '#5c69eb',
-   secondary: '#52525b',
-   danger: '#ef4444',
-   success: '#16a34a', // Improved contrast: 4.5:1 on white
-   warning: '#b45309', // Improved contrast: 4.6:1 on white
-   info: '#3b82f6',
-
-   /* Hover States */
-   'primary-hover': '#4b55be',
-   'secondary-hover': '#71717a',
-   'danger-hover': '#dc2626',
-   'success-hover': '#15803d', // Darker for better contrast
-   'warning-hover': '#92400e', // Darker for better contrast
-   'info-hover': '#2563eb',
-
-   /* Special */
-   'check-checked': '#22c55e',
-   'check-unchecked': '#52525b',
-   'fake-white': '#f3fefc'
+   'blurple-deep': '#4752c4'
   }
+ },
+ shortcuts: {
+  /* Focus: the only ring on plate (sheet surfaces override it to moss in main.css) */
+  'focus-ring':
+   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-plate-0',
+
+  /* Buttons on plate: leaf-cut corners, the Website's button silhouette at tool size */
+  'btn-base':
+   'inline-flex items-center justify-center gap-2 rounded-[0.35rem_1rem_0.35rem_1rem] font-display font-600 select-none transition-colors duration-200 focus-ring disabled:opacity-45 disabled:cursor-not-allowed active:translate-y-[0.5px]',
+  'btn-primary': 'btn-base bg-accent text-plate-0 hover:bg-accent-bright active:bg-accent-deep',
+  'btn-secondary':
+   'btn-base bg-plate-3 text-paper border border-line hover:bg-plate-4 active:bg-plate-4',
+  'btn-ghost':
+   'btn-base font-sans font-500 text-paper-dim hover:text-paper hover:bg-plate-3 active:bg-plate-4',
+  'btn-danger-solid': 'btn-base bg-danger text-plate-0 hover:opacity-90',
+  'btn-danger-quiet':
+   'btn-base text-danger border border-line hover:border-danger hover:bg-plate-3',
+  'btn-link':
+   'text-accent hover:text-accent-bright underline underline-offset-3 transition-colors duration-200 focus-ring rounded-sm',
+
+  /* Buttons on sheet (chat, slips, cards) */
+  'btn-petal':
+   'inline-flex items-center justify-center gap-2 font-display font-600 text-sheet bg-petal-ink rounded-[1.5rem_0.45rem_1.5rem_0.45rem] shadow-[0_4px_0_rgba(44,38,24,0.22)] transition-all duration-300 hover:bg-petal-deep hover:-translate-y-0.5 active:translate-y-0 active:shadow-[0_2px_0_rgba(44,38,24,0.22)] disabled:opacity-50 disabled:cursor-not-allowed disabled:translate-y-0',
+  'btn-quill':
+   'inline-flex items-center justify-center gap-2 font-display font-600 text-quill border-[1.5px] border-quill rounded-[0.45rem_1.5rem_0.45rem_1.5rem] transition-all duration-300 hover:bg-quill hover:text-sheet hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:translate-y-0',
+  'link-quiet':
+   'text-paper-faint hover:text-paper pb-0.5 bg-[linear-gradient(var(--accent),var(--accent))] bg-[length:0%_1.5px] bg-no-repeat bg-[position:0_100%] [transition:background-size_0.35s_var(--ease-organic),color_0.3s] hover:bg-[length:100%_1.5px]',
+  'link-quill':
+   'text-quill-soft hover:text-petal-ink pb-0.5 bg-[linear-gradient(var(--petal),var(--petal))] bg-[length:0%_1.5px] bg-no-repeat bg-[position:0_100%] [transition:background-size_0.35s_var(--ease-organic),color_0.3s] hover:bg-[length:100%_1.5px]',
+
+  /* Inputs */
+  'input-base':
+   'w-full rounded-[0.35rem_0.8rem_0.35rem_0.8rem] bg-plate-2 border border-line-strong text-paper placeholder:text-paper-faint px-3 py-2 transition-colors duration-200 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent disabled:opacity-45 disabled:cursor-not-allowed',
+  'input-sheet':
+   'w-full bg-sheet border-[1.5px] border-quill/25 rounded-[0.4rem_0.9rem_0.4rem_0.9rem] px-3 py-2 text-quill placeholder:text-quill-soft transition-colors duration-300 focus:border-leaf focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed',
+
+  /* Surfaces */
+  panel: 'bg-plate-1 border border-line rounded-[0.4rem_1.2rem_0.5rem_1.4rem]',
+  'panel-2': 'bg-plate-2 border border-line rounded-[0.4rem_1.2rem_0.5rem_1.4rem]',
+  hairline: 'border-line',
+  /* A paper slip pinned to the plate: hand-cut corners, pressed shadow */
+  slip:
+   'bg-sheet-warm text-quill border border-quill/15 rounded-[0.4rem_1.2rem_0.5rem_1.4rem] shadow-[0_2px_4px_rgba(0,0,0,0.22),0_10px_22px_rgba(0,0,0,0.26)]',
+  /* A card on the sheet */
+  'card-sheet':
+   'bg-sheet-warm text-quill border border-quill/15 rounded-[0.4rem_1.2rem_0.5rem_1.4rem] shadow-[0_1px_2px_rgba(44,38,24,0.08),0_6px_18px_rgba(44,38,24,0.12)]',
+
+  /* Type helpers */
+  'section-label':
+   'font-mono text-[0.6875rem] font-500 uppercase tracking-[0.16em] text-paper-faint',
+  'label-sheet': 'font-mono text-[0.6875rem] font-500 uppercase tracking-[0.16em] text-quill-soft',
+  annotation: 'font-hand text-xl text-quill-soft',
+  chip: 'font-mono text-[0.82em] bg-plate-3 rounded-sm px-1.5 py-px whitespace-nowrap',
+  'chip-sheet': 'font-mono text-[0.82em] bg-sheet-deep rounded-sm px-1.5 py-px whitespace-nowrap',
+  'kbd-key':
+   'inline-flex items-center justify-center min-w-5 px-1.5 py-0.5 rounded-sm bg-plate-3 border border-line text-xs font-mono text-paper-dim'
  },
  rules: [
-  /* Shadows */
-  ['box-shadow-main', { 'box-shadow': '0 0.1em 0.3em 0.1em rgba(0, 0, 0, 0.15)' }],
-  ['shadow-glow', { 'box-shadow': '0 0 20px rgba(88, 101, 242, 0.4)' }],
-  ['shadow-soft', { 'box-shadow': '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }],
-  ['shadow-hard', { 'box-shadow': '0 10px 25px -5px rgba(0, 0, 0, 0.2)' }],
-
-  /* Glass Morphism */
-  [
-   'glass',
-   {
-    background: 'rgba(255, 255, 255, 0.05)',
-    'backdrop-filter': 'blur(12px)',
-    '-webkit-backdrop-filter': 'blur(12px)',
-    border: '1px solid rgba(255, 255, 255, 0.18)'
-   }
-  ],
-  [
-   'glass-heavy',
-   {
-    background: 'rgba(255, 255, 255, 0.1)',
-    'backdrop-filter': 'blur(20px)',
-    '-webkit-backdrop-filter': 'blur(20px)',
-    border: '1px solid rgba(255, 255, 255, 0.2)'
-   }
-  ],
-  [
-   'glass-dark',
-   {
-    background: 'rgba(0, 0, 0, 0.4)',
-    'backdrop-filter': 'blur(12px)',
-    '-webkit-backdrop-filter': 'blur(12px)',
-    border: '1px solid rgba(255, 255, 255, 0.1)'
-   }
-  ],
-
-  /* Text Effects */
-  ['text-fill-color', { '-webkit-text-fill-color': 'transparent' }],
-  [
-   'text-gradient',
-   {
-    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-    '-webkit-background-clip': 'text',
-    'background-clip': 'text',
-    '-webkit-text-fill-color': 'transparent'
-   }
-  ],
-
-  /* Animations */
-  ['animate-fade-in', { animation: 'fadeIn 0.4s ease-in-out' }],
-  ['animate-slide-up', { animation: 'slideUp 0.3s ease-out' }],
-  ['animate-pulse-soft', { animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite' }],
-  ['animate-gradient-shift', { animation: 'gradient-shift 3s linear infinite' }],
-  ['bg-size-200%', { 'background-size': '200% 100%' }],
-
-  /* Fonts */
-  ['code-font', { 'font-family': '"IBM Plex Mono", monospace' }],
-  [/^column-count-(.+)$/, ([, d]) => ({ 'column-count': d })],
-  [/^column-width-(\d+)$/, ([, d]) => ({ 'column-width': `${Number(d) / 4}rem` })]
+  /* Overlay panel shadow */
+  ['shadow-overlay', { 'box-shadow': '0 16px 48px rgba(0, 0, 0, 0.5)' }]
  ],
- shortcuts: {
-  /* Accessibility Utilities */
-  'sr-only': 'absolute w-1px h-1px p-0 -m-1px overflow-hidden whitespace-nowrap border-0',
-  'not-sr-only': 'static w-auto h-auto p-initial m-initial overflow-visible whitespace-normal',
-  'focus-visible-ring':
-   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2',
-  'focus-visible-ring-white':
-   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2',
-
-  /* Glass Components */
-  'glass-card': 'glass rounded-xl p-6 shadow-xl hover:shadow-2xl transition-all duration-300',
-  'glass-panel': 'glass-heavy rounded-lg p-4 border-1 border-white/10',
-  'glass-tooltip': 'glass rounded-lg px-3 py-2 text-sm shadow-lg',
-
-  /* Tooltips */
-  tooltiptext:
-   'glass-tooltip text-main-text absolute group-hover:block hidden bottom-110% z-50 select-none hover:hidden animate-fade-in',
-  mention: 'bg-primary-400/20 px-2 rounded-md hover:bg-primary-400/30 transition-colors',
-
-  /* Modern Button System */
-  'btn-base':
-   'relative min-w-20 px-5 py-2.5 rounded-lg font-medium transition-all duration-200 transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100',
-
-  /* Primary Buttons */
-  'btn-primary':
-   'btn-base bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-lg hover:shadow-primary-500/25 hover:shadow-xl',
-  'btn-secondary':
-   'btn-base bg-main-lighter text-main-text hover:bg-main-light border-1 border-white/10',
-  'btn-danger':
-   'btn-base bg-gradient-to-r from-danger to-red-600 text-white shadow-lg hover:shadow-danger/25',
-  'btn-success':
-   'btn-base bg-gradient-to-r from-success to-emerald-600 text-white shadow-lg hover:shadow-success/25',
-  'btn-warning':
-   'btn-base bg-gradient-to-r from-warning to-amber-600 text-white shadow-lg hover:shadow-warning/25',
-  'btn-info':
-   'btn-base bg-gradient-to-r from-info to-blue-600 text-white shadow-lg hover:shadow-info/25',
-
-  /* Ghost Buttons */
-  'btn-ghost': 'btn-base hover:bg-white/10 text-main-text',
-  'btn-ghost-primary': 'btn-base hover:bg-primary-500/20 text-primary-400 hover:text-primary-300',
-  'btn-ghost-danger': 'btn-base hover:bg-danger/20 text-danger hover:text-red-400',
-
-  /* Glass Buttons */
-  'btn-glass': 'btn-base glass text-main-text hover:bg-white/10',
-  'btn-glass-primary':
-   'btn-base glass border-primary-500/30 text-primary-300 hover:bg-primary-500/10',
-
-  /* Outlined Buttons */
-  'btn-outlined': 'btn-base border-2 border-main-lighter text-main-text hover:bg-main-lighter',
-  'btn-outlined-primary':
-   'btn-base border-2 border-primary-500 text-primary-400 hover:bg-primary-500 hover:text-white',
-  'btn-outlined-danger':
-   'btn-base border-2 border-danger text-danger hover:bg-danger hover:text-white',
-
-  /* Icon Buttons */
-  'btn-icon': 'p-2 rounded-lg hover:bg-white/10 transition-all duration-200 active:scale-95',
-  'btn-icon-primary': 'btn-icon text-primary-400 hover:bg-primary-500/20',
-
-  /* Link Style */
-  'btn-link':
-   'text-primary-400 hover:text-primary-300 underline-offset-4 hover:underline transition-colors',
-
-  /* Input Styles */
-  'input-base':
-   'w-full px-4 py-2.5 rounded-lg bg-main-dark border-1 border-white/10 text-main-text placeholder-muted-text focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 transition-all duration-200',
-  'input-glass': 'input-base glass',
-
-  /* Card Styles */
-  'card-base':
-   'bg-main-dark rounded-xl p-6 border-1 border-white/5 hover:border-white/10 transition-all duration-300',
-  'card-hover': 'card-base hover:shadow-xl hover:transform hover:scale-105',
-  'card-glass': 'glass-card hover:transform hover:scale-105',
-
-  /* Deprecated - kept for compatibility */
-  'btn-extra-primary-outlined': 'btn-outlined-primary',
-  'btn-extra-inverted-white': 'btn-base bg-white hover:bg-gray-100 text-primary-500',
-  'btn-extra-danger-outlined': 'btn-outlined-danger',
-  'btn-extra-success-outlined':
-   'btn-base border-2 border-success text-success hover:bg-success hover:text-white',
-  'btn-extra-secondary-outlined': 'btn-outlined',
-  'btn-extra-link-outlined': 'btn-outlined flex items-center gap-2'
- },
- transformers: [transformerDirectives(), transformerVariantGroup()],
+ /* No `transformers` here: @unocss/svelte-scoped rejects them (it supports
+  * --at-apply in <style> blocks natively; use cssFileTransformers for .css files). */
  content: {
   pipeline: {
-   include: [
-    // the default
-    /\.(vue|svelte|[jt]sx|mdx?|astro|elm|php|phtml|html)($|\?)/,
-    // include js/ts files
-    'src/**/*.{js,ts}'
-   ]
+   include: [/\.(vue|svelte|[jt]sx|mdx?|astro|elm|php|phtml|html)($|\?)/, 'src/**/*.{js,ts}']
   }
  },
- presets: [
-  presetAnimations(),
-  presetRemToPx(),
-  presetUno(),
-  presetIcons({ scale: 1.2 }),
-  presetTypography(),
-  presetWebFonts({
-   fonts: {
-    poppins: {
-     name: 'Poppins',
-     weights: ['400', '500', '600', '700', '800'],
-     provider: 'google'
-    },
-    serif: 'DM Serif Display',
-    mono: 'DM Mono',
-    clock: 'Bungee Outline',
-    card: 'Mina'
-   }
-  })
- ]
+ presets: [presetRemToPx(), presetUno(), presetIcons({ scale: 1.2 })]
 });

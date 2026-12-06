@@ -14,7 +14,6 @@
     "start": "rm -r ./.svelte-kit && pnpm build && pnpm preview --port 5173"
   },
   "dependencies": {
-    "@ayako/bot": "workspace:*",
     "@formkit/auto-animate": "^0.8.2",
     "@iconify-json/tabler": "^1.2.20",
     "@sveltejs/adapter-cloudflare": "^7.1.2",
