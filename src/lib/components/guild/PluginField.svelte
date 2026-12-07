@@ -269,7 +269,7 @@
    <EmojiInput {field} {value} {roles} {channels} {saving} {error} {onsave} />
   {:else if kind === 'message'}
    <MessageInput {field} {value} {roles} {channels} {saving} {error} {onsave} />
-  {:else if kind === 'secret' && field.editor === 'BotToken' && bots && onsecret}
+  {:else if kind === 'secret' && field.editor === 'bot-token' && bots && onsecret}
    <SecretInput {id} botToken set={!!value} {bot} {bots} {saving} {note} {onsecret} />
   {:else if kind === 'secret'}
    <p {id} class="text-sm text-paper-dim">

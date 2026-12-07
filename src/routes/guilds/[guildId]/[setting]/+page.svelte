@@ -153,7 +153,7 @@
   const res = await ask('GET', `/guilds/${data.guildId}/bots`);
   bots = res.ok && Array.isArray(res.body) ? (res.body as GuildBot[]) : null;
  };
- const hasSecret = $derived(schema.groups.some((g) => g.fields.some((f) => f.secret && f.editor === 'BotToken')));
+ const hasSecret = $derived(schema.groups.some((g) => g.fields.some((f) => f.secret && f.editor === 'bot-token')));
  $effect(() => {
   if (hasSecret) void loadBots();
  });
