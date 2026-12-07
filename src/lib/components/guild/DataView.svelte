@@ -37,6 +37,13 @@
   });
  });
 
+ // Reads the view again in place, for a list whose last change has an unknown outcome.
+ const refresh = async () => {
+  const asked = path;
+  const res = await callApi<Loaded>('GET', asked);
+  if (asked === path && res.ok) loaded = res.body;
+ };
+
  let copied = $state(false);
  const copy = async (text: string) => {
   copied = await navigator.clipboard.writeText(text).then(
@@ -138,6 +145,6 @@
    </p>
   {/if}
  {:else if view.kind === 'ordered-list'}
-  <OrderedList {guildId} list={loaded as never} {roles} {channels} />
+  <OrderedList {guildId} list={loaded as never} {roles} {channels} onstale={refresh} />
  {/if}
 </div>

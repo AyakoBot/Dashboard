@@ -33,8 +33,9 @@
   card = null;
   if (res.ok) summary = res.body?.summary ?? 'Done.';
   else error = res.message;
-  // After a timeout the action may still have run, so the page is read again either way.
-  if (res.ok || res.status === 504) onran();
+  // After a timeout or a server error the action may still have run, so the page is read again.
+  // It is never sent a second time from here.
+  if (res.ok || res.status >= 500) onran();
  };
 </script>
 

@@ -17,8 +17,13 @@
   | { op: 'delete'; id: string }
   | { op: 'move'; id: string; direction: 'up' | 'down' };
 
- const { guildId, list, roles, channels }: { guildId: string; list: List; roles: RRole[]; channels: RChannel[] } =
-  $props();
+ const {
+  guildId,
+  list,
+  roles,
+  channels,
+  onstale
+ }: { guildId: string; list: List; roles: RRole[]; channels: RChannel[]; onstale: () => void } = $props();
 
  // Writable derived: follows the loaded list, replaced by the answer of each change.
  let rows = $derived(list.rows);
@@ -36,6 +41,8 @@
   busy = false;
   if (!res.ok) {
    error = res.message;
+   // After a timeout or a server error the change may still have gone through.
+   if (res.status >= 500) onstale();
    return false;
   }
   if (Array.isArray(res.body?.rows)) rows = res.body.rows;
