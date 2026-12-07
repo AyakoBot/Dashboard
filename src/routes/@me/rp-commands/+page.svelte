@@ -70,6 +70,12 @@
    picked: commands === 'all' ? [] : commands.filter((n) => names.includes(n))
   };
  };
+ const togglePick = (name: string) => {
+  if (!editing) return;
+  editing.picked = editing.picked.includes(name)
+   ? editing.picked.filter((n) => n !== name)
+   : [...editing.picked, name];
+ };
  const saveEdit = async () => {
   if (!editing) return;
   const { target, all, picked } = editing;
@@ -210,17 +216,21 @@
 
        {#if editing?.target === block.target}
         <div class="mt-3 space-y-3 border-t border-line pt-3">
-         <label class="flex items-center gap-2 text-sm text-paper">
-          <input type="checkbox" bind:checked={editing.all} />
-          All commands
-         </label>
+         <div class="w-fit">
+          <Switch name="all-{block.target}" title="All commands" size="sm" bind:checked={editing.all} />
+         </div>
          {#if !editing.all}
-          <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Commands">
            {#each names as name (name)}
-            <label class="flex items-center gap-2 text-sm text-paper-dim">
-             <input type="checkbox" value={name} bind:group={editing.picked} />
+            <button
+             type="button"
+             aria-pressed={editing.picked.includes(name)}
+             class="inline-flex items-center gap-1 rounded-[0.35rem_1rem_0.35rem_1rem] border border-line px-2.5 py-1 text-sm text-paper-dim transition-colors duration-200 hover:bg-plate-3 hover:text-paper aria-[pressed=true]:bg-plate-3 aria-[pressed=true]:text-paper aria-[pressed=true]:border-line-strong focus-ring"
+             onclick={() => togglePick(name)}
+            >
+             {#if editing.picked.includes(name)}<span class="i-tabler-check text-xs text-accent" aria-hidden="true"></span>{/if}
              {name}
-            </label>
+            </button>
            {/each}
           </div>
          {/if}
@@ -262,19 +272,18 @@
    </div>
 
    {#if shown.length}
-    <div class="panel divide-y divide-line">
+    <div class="panel grid gap-x-8 px-4 py-2 sm:grid-cols-2 xl:grid-cols-3">
      {#each shown as command (command.name)}
-      <div class="flex items-center justify-between gap-3 p-4">
-       <div class="min-w-0">
-        <p class="text-sm font-600 text-paper">{command.name}</p>
+      <div class="flex min-w-0 items-center justify-between gap-3 py-1.5">
+       <p class="min-w-0 truncate text-sm">
+        <span class="font-600 text-paper">{command.name}</span>
         {#if command.aliases.length}
-         <p class="mt-0.5 truncate font-mono text-xs text-paper-faint">
-          {command.aliases.join(', ')}
-         </p>
+         <span class="ml-1.5 font-mono text-xs text-paper-faint">{command.aliases.join(', ')}</span>
         {/if}
-       </div>
+       </p>
        <Switch
         name={command.name}
+        size="sm"
         checked={!everyone.has(command.name)}
         disabled={busy}
         onchange={(allowed) => setEveryone(command.name, allowed)}

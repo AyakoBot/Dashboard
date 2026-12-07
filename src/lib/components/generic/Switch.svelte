@@ -76,7 +76,7 @@
   type="button"
   role="switch"
   aria-checked={checked}
-  aria-label={title || 'Toggle switch'}
+  aria-label={title || name}
   {disabled}
   onclick={handleToggle}
   class={clsx(
