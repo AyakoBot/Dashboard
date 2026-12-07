@@ -174,8 +174,9 @@
   }).catch(() => null);
   const answer = (await res?.json().catch(() => null)) as { rows?: number; message?: string } | null;
 
-  // A new token for a bot reaches every entry of that bot, so both lists are read again.
-  if (res?.ok || unsure(res)) await Promise.all([reload(), loadBots()]);
+  // A new token for a bot reaches every entry of that bot, so both lists are read again. After a
+  // timeout or a server error the token may have been stored, so they are read then too.
+  if (res?.ok || unsure(res) || (res?.status ?? 0) >= 500) await Promise.all([reload(), loadBots()]);
   saving.delete(column);
   if (res?.ok) {
    noteEdited(data.guildId, data.setting);
