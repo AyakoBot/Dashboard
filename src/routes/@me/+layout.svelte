@@ -16,8 +16,8 @@
     { href: '/@me/rp-stats', label: 'RP stats' },
     { href: '/@me/afk', label: 'AFK status' },
     { href: '/@me/balances', label: 'Balances' },
-    { href: '/@me/apps', label: 'Linked apps' },
-    { href: '/@me/short-urls', label: 'Short URLs' },
+    { href: '/@me/sign-ins', label: 'Sign-ins' },
+    ...(data.shortUrlAccess ? [{ href: '/@me/short-urls', label: 'Short URLs' }] : []),
     { href: '/@me/bot', label: 'API access' }
    ]
   },

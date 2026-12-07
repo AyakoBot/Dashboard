@@ -4,6 +4,6 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
  const items = await makeRequest({ method: 'GET', path: '/@me/apps' }, {}, event.fetch);
- if (!items) error(502, 'Your linked apps could not be loaded. Try again later.');
+ if (!items) error(502, 'Your sign-ins could not be loaded. Try again later.');
  return { items };
 };

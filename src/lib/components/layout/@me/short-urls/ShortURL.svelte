@@ -1,4 +1,6 @@
 <script lang="ts">
+ import { goto, invalidateAll } from '$app/navigation';
+ import { PUBLIC_FORWARD } from '$env/static/public';
  import clsx from 'clsx';
  import { onDestroy } from 'svelte';
 
@@ -50,6 +52,30 @@
   window.open(url, '_blank', 'noopener');
  };
 
+ let confirming = $state(false);
+ let busy = $state(false);
+ let notice = $state('');
+ const remove = async () => {
+  busy = true;
+  notice = '';
+  const res = await fetch(PUBLIC_FORWARD, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({ method: 'DELETE', path: `/@me/short-urls/${url.id}` })
+  }).catch(() => null);
+
+  // A 404 means the link is already gone, which is what was asked for.
+  if (res?.ok || res?.status === 404) {
+   if (selected) await goto('/@me/short-urls');
+   await invalidateAll();
+   return;
+  }
+  const body = (await res?.json().catch(() => null)) as { message?: string } | null;
+  notice = body?.message || 'The short link could not be deleted. Try again later.';
+  confirming = false;
+  busy = false;
+ };
+
  const truncatedForward = $derived(url.forward.replace(/^https?:\/\//, '').replace(/^www\./, ''));
 
  onDestroy(clearTimers);
@@ -99,13 +125,20 @@
   <button type="button" onclick={() => openExternal(url.forward)} class="btn-link text-sm">
    Open Link
   </button>
-  <button
-   type="button"
-   class="btn-danger-quiet h-8 px-3 text-sm opacity-45 cursor-not-allowed"
-   title="URL deletion coming soon"
-   aria-disabled="true"
-  >
-   Delete
-  </button>
+  {#if confirming}
+   <button type="button" class="btn-ghost h-8 px-3 text-sm" disabled={busy} onclick={() => (confirming = false)}>
+    Keep
+   </button>
+   <button type="button" class="btn-danger-quiet h-8 px-3 text-sm" disabled={busy} onclick={remove}>
+    Delete with its visits
+   </button>
+  {:else}
+   <button type="button" class="btn-danger-quiet h-8 px-3 text-sm" onclick={() => (confirming = true)}>
+    Delete
+   </button>
+  {/if}
  </div>
+ {#if notice}
+  <p class="mt-2 text-sm text-warning" role="alert">{notice}</p>
+ {/if}
 </div>

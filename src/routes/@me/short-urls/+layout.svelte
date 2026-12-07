@@ -1,17 +1,40 @@
 <script lang="ts">
+ import { invalidateAll } from '$app/navigation';
  import { page } from '$app/state';
+ import { PUBLIC_FORWARD } from '$env/static/public';
  import PersonalRows from '$lib/components/design/PersonalRows.svelte';
  import Card from '$lib/components/generic/Card.svelte';
  import { type Snippet } from 'svelte';
- import type { LayoutServerData } from './$types';
+ import type { LayoutData } from './$types';
  import ShortUrl from '$lib/components/layout/@me/short-urls/ShortURL.svelte';
 
- const { data, children }: { data: LayoutServerData; children: Snippet } = $props();
+ const { data, children }: { data: LayoutData; children: Snippet } = $props();
  const urls = $derived(data.shortURLs ?? []);
  const selectedId = $derived(page.params?.id ?? null);
  const totalUses = $derived(urls.reduce((acc, item) => acc + (item.uses ?? 0), 0));
  const avgUses = $derived(urls.length ? Math.round(totalUses / urls.length) : 0);
  const topUrl = $derived(urls.toSorted((a, b) => b.uses - a.uses)[0]);
+
+ let forward = $state('');
+ let creating = $state(false);
+ let notice = $state('');
+ const create = async (event: SubmitEvent) => {
+  event.preventDefault();
+  creating = true;
+  notice = '';
+  const res = await fetch(PUBLIC_FORWARD, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({ method: 'POST', path: '/@me/short-urls', body: { forward: forward.trim() } })
+  }).catch(() => null);
+  const body = (await res?.json().catch(() => null)) as { id?: string; message?: string } | null;
+
+  if (res?.ok && body?.id) {
+   forward = '';
+   await invalidateAll();
+  } else notice = body?.message || 'The short link could not be created. Try again later.';
+  creating = false;
+ };
 </script>
 
 <svelte:head>
@@ -46,6 +69,25 @@
       </p>
      </div>
 
+     {#if data.shortUrlAccess}
+      <form class="flex flex-wrap gap-2" onsubmit={create}>
+       <label class="sr-only" for="forward">Address to shorten</label>
+       <input
+        id="forward"
+        type="url"
+        required
+        maxlength="2000"
+        placeholder="https://example.com/a/long/address"
+        class="input-base min-w-0 flex-1 basis-56"
+        bind:value={forward}
+       />
+       <button type="submit" class="btn-primary shrink-0 px-4 py-2 text-sm" disabled={creating}>Shorten</button>
+      </form>
+      {#if notice}
+       <p class="text-sm text-warning" role="alert">{notice}</p>
+      {/if}
+     {/if}
+
      {#if topUrl}
       <p class="flex flex-wrap items-baseline gap-2 text-sm">
        <span class="section-label">Top performer</span>
@@ -61,7 +103,7 @@
       </PersonalRows>
      {:else}
       <p class="border-t border-line pt-4 text-sm text-paper-dim">
-       No short links yet. Contact the Ayako team to enable URL shortening for your account.
+       No short links yet.
       </p>
      {/if}
     </div>

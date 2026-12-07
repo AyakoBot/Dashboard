@@ -3,11 +3,11 @@
  import { PUBLIC_FORWARD } from '$env/static/public';
  import PersonalEmptySprig from '$lib/components/design/PersonalEmptySprig.svelte';
  import PersonalRows from '$lib/components/design/PersonalRows.svelte';
- import Timestamp from '$lib/components/generic/Timestamp.svelte';
  import type { LinkedApp } from '$lib/scripts/v3.js';
  import type { PageData } from './$types';
 
  const { data }: { data: PageData } = $props();
+ const items = $derived(data.items);
 
  const kindLabel: Record<LinkedApp['kind'], string> = {
   Main: 'Ayako',
@@ -29,10 +29,6 @@
  const nameOf = (app: LinkedApp) =>
   app.name && !/^deleted_user_[0-9a-f]+$/.test(app.name) ? app.name : null;
 
- const now = Date.now();
- const active = $derived(data.items.filter((a) => !a.expires || a.expires >= now));
- const expired = $derived(data.items.filter((a) => a.expires && a.expires < now));
-
  // Avatars that failed to load fall back to the drawn mark.
  let broken = $state<string[]>([]);
 
@@ -53,7 +49,7 @@
   if (res?.ok && (app.current || app.kind === 'Main')) return location.assign('/@me/logout?logout=true');
   if (!res?.ok) {
    const body = (await res?.json().catch(() => null)) as { message?: string } | null;
-   notice = body?.message || 'The app could not be disconnected. Try again later.';
+   notice = body?.message || 'The sign-in could not be removed. Try again later.';
   }
   confirming = null;
   await invalidateAll();
@@ -62,16 +58,16 @@
 </script>
 
 <svelte:head>
- <title>Linked apps · Ayako Dashboard</title>
+ <title>Sign-ins · Ayako Dashboard</title>
 </svelte:head>
 
 <div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
  <div class="max-w-4xl space-y-8">
   <header>
-   <p class="section-label">Personal · Linked apps</p>
-   <h1 class="mt-2 font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">Linked apps</h1>
+   <p class="section-label">Personal · Sign-ins</p>
+   <h1 class="mt-2 font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">Sign-ins</h1>
    <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">
-    The bots you have signed in to with Discord, and what each one may access.
+    The bots that hold a Discord sign-in of yours, and what each one may access.
    </p>
   </header>
 
@@ -79,7 +75,7 @@
    <p class="panel p-3 text-sm text-warning" role="alert">{notice}</p>
   {/if}
 
-  {#snippet row(app: LinkedApp, old: boolean)}
+  {#snippet row(app: LinkedApp)}
    <div class="flex flex-wrap items-start gap-x-4 gap-y-3 p-4">
     {#if app.avatarUrl && !broken.includes(app.botId)}
      <img
@@ -88,7 +84,6 @@
       width="40"
       height="40"
       class="h-10 w-10 shrink-0 rounded-full object-cover"
-      class:opacity-60={old}
       onerror={() => (broken = [...broken, app.botId])}
      />
     {:else}
@@ -99,7 +94,7 @@
 
     <div class="min-w-0 flex-1 basis-56">
      <p class="flex flex-wrap items-baseline gap-x-2">
-      <span class={['font-display text-base font-600', old ? 'text-paper-dim' : 'text-paper']}>
+      <span class="font-display text-base font-600 text-paper">
        {nameOf(app) ?? (app.name ? 'Deleted app' : kindLabel[app.kind])}
       </span>
       {#if nameOf(app) && nameOf(app) !== kindLabel[app.kind]}
@@ -134,48 +129,30 @@
        <p class="text-xs text-warning">This signs you out here.</p>
       {:else}
        <!-- Only the main app's token is revoked at Discord; the others just leave Ayako's store. -->
-       <p class="max-w-56 text-right text-xs text-paper-faint">Ayako forgets this app. Discord keeps its access until it expires.</p>
+       <p class="max-w-56 text-right text-xs text-paper-faint">Ayako forgets this sign-in. Discord keeps its access until it expires.</p>
       {/if}
      {:else}
-      <!-- Removing an expired sign-in only makes Ayako forget it, so it needs no second step. -->
       <button
        type="button"
        class="btn-danger-quiet px-2.5 py-1 text-xs"
        disabled={busy}
-       onclick={() => (old ? disconnect(app) : (confirming = app.botId))}
+       onclick={() => (confirming = app.botId)}
       >
-       {old ? 'Remove' : 'Disconnect'}
+       Disconnect
       </button>
-      {#if app.expires}
-       <p class="text-xs text-paper-faint">{old ? 'Expired' : 'Expires'} <Timestamp time={app.expires} type="R" /></p>
-      {/if}
      {/if}
     </div>
    </div>
   {/snippet}
 
-  {#if active.length}
+  {#if items.length}
    <PersonalRows class="panel divide-y divide-line">
-    {#each active as app (app.botId)}
-     {@render row(app, false)}
+    {#each items as app (app.botId)}
+     {@render row(app)}
     {/each}
    </PersonalRows>
-  {:else if !expired.length}
-   <p class="relative w-fit text-sm text-paper-faint">You have not linked any app.<PersonalEmptySprig /></p>
-  {/if}
-
-  {#if expired.length}
-   <section class="space-y-3">
-    <div class="flex items-baseline justify-between gap-3">
-     <h2 class="text-lg font-600 text-paper">Expired</h2>
-     <span class="text-xs text-paper-faint">{expired.length}</span>
-    </div>
-    <PersonalRows class="panel divide-y divide-line">
-     {#each expired as app (app.botId)}
-      {@render row(app, true)}
-     {/each}
-    </PersonalRows>
-   </section>
+  {:else}
+   <p class="relative w-fit text-sm text-paper-faint">No bot holds a sign-in of yours.<PersonalEmptySprig /></p>
   {/if}
  </div>
 </div>

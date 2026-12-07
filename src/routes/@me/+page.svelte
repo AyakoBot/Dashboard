@@ -12,7 +12,8 @@
  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
  // Icon names below are i-tabler-* entries already safelisted in uno.config.ts.
- const quickActions = [
+ const quickActions = $derived(
+  [
   {
    label: 'Reminders',
    description: 'Create and manage personal reminders',
@@ -37,7 +38,8 @@
    icon: 'i-tabler-key',
    href: '/@me/bot'
   }
- ];
+ ].filter((action) => action.href !== '/@me/short-urls' || data.shortUrlAccess)
+ );
 
  // ponytail: init-time localStorage read, same pattern as NavigationSidebar;
  // both utils are SSR-safe and this page never mutates the stored lists.
