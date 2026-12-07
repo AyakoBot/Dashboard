@@ -50,7 +50,7 @@
 
  // ---- the privacy notice: agreed once per browser; a new version of the notice asks again
  const NOTICE = 'ayako-chat-notice';
- const NOTICE_VERSION = '1';
+ const NOTICE_VERSION = '2';
  // null until the browser has been asked, so a returning user never sees the notice flash by.
  let agreed = $state<boolean | null>(null);
  $effect(() => {

@@ -8,8 +8,12 @@
  import { memberNames, mentionNames, parseMentions, type MentionNames } from '$lib/components/chat/mentions.js';
  import Flourish from '$lib/components/design/Flourish.svelte';
  import Button from '$lib/components/generic/Button.svelte';
+ import ActionButton from '$lib/components/guild/ActionButton.svelte';
+ import DataView from '$lib/components/guild/DataView.svelte';
  import PluginField from '$lib/components/guild/PluginField.svelte';
+ import { viewKinds } from '$lib/components/guild/pluginApi.js';
  import type { GETGuildPlugin, POSTGuildPluginRow } from '$lib/scripts/index.js';
+ import type { BotIdentity, GuildBot, RowAction, RowView, SecretWrite } from '$lib/scripts/v3.js';
  import { noteEdited } from '$lib/stores/recentFeatures.svelte.js';
  import { page } from '$app/state';
  import { setContext } from 'svelte';
@@ -50,6 +54,21 @@
   user: (id) => users[id] ?? id,
   setting: () => null
  });
+
+ // A feature with several sections shows one at a time, picked by tab. An id the feature does
+ // not have falls back to its first section, so every feature opens on its first one.
+ let groupId = $state<string | null>(null);
+ const tabbed = $derived(schema.groups.length > 1);
+ const openGroup = $derived(schema.groups.find((g) => g.id === groupId) ?? schema.groups[0] ?? null);
+ const sectionKeys = (event: KeyboardEvent) => {
+  const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+  if (!step) return;
+  event.preventDefault();
+  const at = schema.groups.findIndex((g) => g.id === openGroup?.id);
+  const next = schema.groups[(at + step + schema.groups.length) % schema.groups.length];
+  groupId = next.id;
+  document.getElementById(`t-${next.id}`)?.focus();
+ };
 
  const saving = new SvelteMap<string, boolean>();
  const errors = new SvelteMap<string, string>();
@@ -121,6 +140,54 @@
   if (fresh.ok) schema = fresh.body as GETGuildPlugin;
  };
  const lateNote = 'No answer in time. The list now shows what is stored.';
+
+ // What the open entry can run and show besides its fields, as Service lists it per group.
+ const extras = $derived(row as { actions?: RowAction[]; views?: RowView[] } | null);
+ const rowActions = $derived(extras?.actions ?? []);
+ const rowViews = $derived((extras?.views ?? []).filter((v) => viewKinds.includes(v.kind)));
+
+ // Secret fields. The stored bots double as the sign that the API takes secrets at all: without
+ // an answer the fields stay read-only, as they were.
+ let bots = $state<GuildBot[] | null>(null);
+ const loadBots = async () => {
+  const res = await ask('GET', `/guilds/${data.guildId}/bots`);
+  bots = res.ok && Array.isArray(res.body) ? (res.body as GuildBot[]) : null;
+ };
+ const hasSecret = $derived(schema.groups.some((g) => g.fields.some((f) => f.secret && f.editor === 'BotToken')));
+ $effect(() => {
+  if (hasSecret) void loadBots();
+ });
+ const notes = new SvelteMap<string, string>();
+ // A value goes to the API and never comes back; the answer names the bot at most.
+ const saveSecret = async (column: string, body: SecretWrite) => {
+  if (!rowId) return;
+  const key = savedKey(column);
+  clearTimeout(saved.get(key));
+  saved.delete(key);
+  saving.set(column, true);
+  errors.delete(column);
+  notes.delete(column);
+  const res = await fetch('/api', {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({ method: 'POST', path: `${base}/${rowId}/secrets/${column}`, body })
+  }).catch(() => null);
+  const answer = (await res?.json().catch(() => null)) as { rows?: number; message?: string } | null;
+
+  // A new token for a bot reaches every entry of that bot, so both lists are read again.
+  if (res?.ok || unsure(res)) await Promise.all([reload(), loadBots()]);
+  saving.delete(column);
+  if (res?.ok) {
+   noteEdited(data.guildId, data.setting);
+   saved.set(key, setTimeout(() => saved.delete(key), 2600));
+   if ((answer?.rows ?? 0) > 1) notes.set(column, `This bot now runs ${answer?.rows} entries on this server.`);
+   return;
+  }
+  errors.set(
+   column,
+   unsure(res) ? 'No answer in time. The page now shows what is stored.' : (answer?.message ?? 'Could not save. Try again.')
+  );
+ };
 
  const select = (id: string | null) => {
   selectedId = id;
@@ -238,13 +305,42 @@
   {/if}
 
   {#if rowId}
-   {#each schema.groups as group (group.id)}
+   {#if tabbed}
+    <!-- The tabs wrap on a narrow column. Each carries its own piece of the rule, and the spacer
+         draws the rest of it on the last line. -->
+    <div class="mt-8 flex flex-wrap" role="tablist" aria-label="Sections">
+     {#each schema.groups as g (g.id)}
+      <button
+       type="button"
+       role="tab"
+       id="t-{g.id}"
+       aria-selected={g.id === openGroup?.id}
+       aria-controls="p-{g.id}"
+       tabindex={g.id === openGroup?.id ? 0 : -1}
+       class="grow whitespace-nowrap border-b-2 border-line px-3 py-2 text-center font-display text-base font-600 text-paper-dim transition-colors duration-200 hover:text-paper aria-[selected=true]:border-accent aria-[selected=true]:text-paper focus-ring"
+       onclick={() => (groupId = g.id)}
+       onkeydown={sectionKeys}
+      >
+       {g.label}
+      </button>
+     {/each}
+     <span class="border-b-2 border-line" style="flex: 999 1 0%" role="presentation"></span>
+    </div>
+   {/if}
+   {#each tabbed ? schema.groups.filter((g) => g.id === openGroup?.id) : schema.groups as group (group.id)}
     {@const reason = row?.hiddenGroups[group.id]}
-    <section class="mt-10" aria-labelledby="g-{group.id}">
-     <div class="flex items-center gap-3">
-      <h2 id="g-{group.id}" class="min-w-0 font-display text-xl font-600 text-paper">{group.label}</h2>
-      <span class="trail" aria-hidden="true"><Flourish width={180} /></span>
-     </div>
+    <section
+     id="p-{group.id}"
+     class={tabbed ? 'mt-5' : 'mt-10'}
+     role={tabbed ? 'tabpanel' : undefined}
+     aria-labelledby="{tabbed ? 't' : 'g'}-{group.id}"
+    >
+     {#if !tabbed}
+      <div class="flex items-center gap-3">
+       <h2 id="g-{group.id}" class="min-w-0 font-display text-xl font-600 text-paper">{group.label}</h2>
+       <span class="trail" aria-hidden="true"><Flourish width={180} /></span>
+      </div>
+     {/if}
      {#if group.description}<p class="mt-1 text-sm text-paper-dim max-w-prose whitespace-pre-line">{group.description}</p>{/if}
 
      {#if reason !== undefined}
@@ -268,15 +364,29 @@
            saving={saving.get(field.column) ?? false}
            saved={saved.has(savedKey(field.column))}
            error={errors.get(field.column) ?? ''}
+           bot={(row as { bots?: Record<string, BotIdentity> } | null)?.bots?.[field.column] ?? null}
+           {bots}
+           note={notes.get(field.column) ?? ''}
            onsave={(value) => save(field.column, value)}
+           onsecret={(body) => saveSecret(field.column, body)}
           />
          {/key}
         {/if}
        {/each}
       </div>
-      {#if group.actions.length}
+      {@const runnable = rowActions.filter((a) => a.group === group.id)}
+      {@const discordOnly = group.actions.filter((a) => !runnable.some((r) => r.label === a.label))}
+      {#key row?.id}
+       {#each runnable as action (action.name + JSON.stringify(action.body))}
+        <ActionButton guildId={data.guildId} {action} onran={reload} />
+       {/each}
+       {#each rowViews.filter((v) => v.group === group.id) as view (view.name + JSON.stringify(view.query))}
+        <DataView guildId={data.guildId} {view} roles={data.roles} channels={data.channels} />
+       {/each}
+      {/key}
+      {#if discordOnly.length}
        <p class="mt-3 text-sm text-paper-faint">
-        {group.actions.map((a) => a.label).join(', ')}: available with <span class="chip">/settings</span> in Discord.
+        {discordOnly.map((a) => a.label).join(', ')}: available with <span class="chip">/settings</span> in Discord.
        </p>
       {/if}
       {#if row?.footers[group.id]}<p class="mt-2 text-sm text-paper-dim"><ChatText text={row.footers[group.id]} plain /></p>{/if}

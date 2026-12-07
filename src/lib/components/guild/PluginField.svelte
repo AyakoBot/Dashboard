@@ -9,9 +9,11 @@
  import EmojiInput from './editors/EmojiInput.svelte';
  import MemberPicker from './editors/MemberPicker.svelte';
  import MessageInput from './editors/MessageInput.svelte';
+ import SecretInput from './editors/SecretInput.svelte';
  import Select from '$lib/components/generic/Select.svelte';
  import Switch from '$lib/components/generic/Switch.svelte';
  import type { GETGuildPlugin } from '$lib/scripts/index.js';
+ import type { BotIdentity, GuildBot, SecretWrite } from '$lib/scripts/v3.js';
  import type { RChannel, RRole } from '@ayako/utility';
 
  type Field = GETGuildPlugin['groups'][number]['fields'][number];
@@ -24,7 +26,12 @@
   saving = false,
   saved = false,
   error = '',
-  onsave
+  bot = null,
+  bots = null,
+  note = '',
+  idPrefix = 'f',
+  onsave,
+  onsecret
  }: {
   field: Field;
   value: unknown;
@@ -34,10 +41,18 @@
   /** True for a moment after this field's save succeeded. */
   saved?: boolean;
   error?: string;
+  /** The bot a stored token belongs to. */
+  bot?: BotIdentity | null;
+  /** The server's stored bots; null while the API cannot take secrets, which keeps the field read-only. */
+  bots?: GuildBot[] | null;
+  note?: string;
+  /** Keeps element ids apart where a second set of fields sits on the same page. */
+  idPrefix?: string;
   onsave: (value: unknown) => void;
+  onsecret?: (body: SecretWrite) => void;
  } = $props();
 
- const id = $derived(`f-${field.column}`);
+ const id = $derived(`${idPrefix}-${field.column}`);
  const plural = ['channels', 'roles', 'users', 'strings', 'emotes', 'mentions', 'commands'];
  const many = $derived(field.arity === 'multi' || plural.includes(field.editor));
 
@@ -254,6 +269,8 @@
    <EmojiInput {field} {value} {roles} {channels} {saving} {error} {onsave} />
   {:else if kind === 'message'}
    <MessageInput {field} {value} {roles} {channels} {saving} {error} {onsave} />
+  {:else if kind === 'secret' && field.editor === 'BotToken' && bots && onsecret}
+   <SecretInput {id} botToken set={!!value} {bot} {bots} {saving} {note} {onsecret} />
   {:else if kind === 'secret'}
    <p {id} class="text-sm text-paper-dim">
     {value ? 'Set.' : 'Not set.'} Change it with <span class="chip">/settings</span> in Discord.

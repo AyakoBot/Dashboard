@@ -79,13 +79,17 @@ const handler: RequestHandler = async (req) => {
  if (!response.ok) {
   const responseText = await response.text();
   if (!responseText.includes('Required OAuth2 scope is missing')) {
-   // A send body can hold a webhook URL, which is a credential; it is never logged.
-   console.log(responseText, path.endsWith('/send') ? '[body not logged]' : validBody.data.body);
+   // A send body can hold a webhook URL and a secret write holds a bot token: credentials,
+   // never logged.
+   const credential = path.endsWith('/send') || path.includes('/secrets/');
+   console.log(responseText, credential ? '[body not logged]' : validBody.data.body);
   }
-  // Pass the API's own { message } through, so reasons like a failed validation reach the UI.
+  // Pass the API's own reason through, so it reaches the UI. Where the API wrote a sentence for
+  // the user (say), that one is shown.
   const message = (() => {
    try {
-    return (JSON.parse(responseText) as { message?: string }).message;
+    const body = JSON.parse(responseText) as { message?: string; say?: string };
+    return typeof body.say === 'string' ? body.say : body.message;
    } catch {
     return undefined;
    }

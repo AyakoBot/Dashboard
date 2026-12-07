@@ -9,6 +9,7 @@
  import Leaf from '$lib/components/design/Leaf.svelte';
  import Sprig from '$lib/components/design/Sprig.svelte';
  import NotJoined from '$lib/components/guild/NotJoined.svelte';
+ import type { GuildBot } from '$lib/scripts/v3.js';
  import { pluginState } from '$lib/utils/settingsNav.js';
  import type { PageData } from './$types';
 
@@ -25,6 +26,24 @@
    a.name.localeCompare(b.name)
   )
  );
+ // The custom bots whose tokens are stored for this server, with the entries each one runs.
+ // Read after the page is up, so the overview never waits for it; no answer leaves the section out.
+ let customBots = $state<GuildBot[]>([]);
+ $effect(() => {
+  const id = guild.id;
+  customBots = [];
+  if (!guild.hasBot) return;
+  void fetch('/api', {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({ method: 'GET', path: `/guilds/${id}/bots` })
+  })
+   .then((r) => (r.ok ? r.json() : []))
+   .then((found: unknown) => {
+    if (guild.id === id && Array.isArray(found)) customBots = found as GuildBot[];
+   })
+   .catch(() => {});
+ });
  const members = $derived(data.details?.memberCount);
 
  const sentence = $derived(
@@ -75,6 +94,38 @@
      </li>
     {/each}
    </ol>
+  </section>
+ {/if}
+
+ {#if customBots.length}
+  <section class="relative mt-10" aria-labelledby="l-bots">
+   <h2 id="l-bots" class="section-label mb-3">Your bots · {customBots.length}</h2>
+   <ul class="border-t border-solid border-plate-4">
+    {#each customBots as bot (bot.id)}
+     <li class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-solid border-plate-4 py-2.5">
+      <span class="inline-flex min-w-0 items-center gap-2.5 sm:w-52">
+       {#if bot.avatarUrl}
+        <img src={bot.avatarUrl} alt="" width="28" height="28" class="h-7 w-7 shrink-0 rounded-full object-cover" />
+       {:else}
+        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-solid border-line bg-plate-3 text-paper-dim">
+         <span class="i-tabler-robot text-sm" aria-hidden="true"></span>
+        </span>
+       {/if}
+       <span class="truncate font-display text-[1.0625rem] font-600 text-paper">{bot.name ?? bot.id}</span>
+      </span>
+      <span class="flex flex-wrap gap-1.5">
+       {#each bot.plugins as p (p.setting + '/' + p.rowId)}
+        <a
+         href="{baseURL}/{p.setting}?row={p.rowId}"
+         class="rounded-[0.35rem_1rem_0.35rem_1rem] border border-solid border-line px-2.5 py-1 text-sm text-paper-dim transition-colors duration-200 hover:bg-plate-3 hover:text-paper focus-ring"
+        >
+         {p.title}
+        </a>
+       {/each}
+      </span>
+     </li>
+    {/each}
+   </ul>
   </section>
  {/if}
 

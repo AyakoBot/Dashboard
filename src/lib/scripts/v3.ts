@@ -55,3 +55,17 @@ export type LinkedApp = {
  scopes: string[];
  current: boolean;
 };
+
+/** A custom bot as the settings routes name it. A token itself is never part of any answer. */
+export type BotIdentity = { id: string; name: string | null; avatarUrl: string | null };
+/** GET /v1/guilds/[guildId]/bots: the bots whose tokens are stored for a server, with the entries each runs. */
+export type GuildBot = BotIdentity & { plugins: { setting: string; title: string; rowId: string }[] };
+/** POST /v1/guilds/[guildId]/plugins/[setting]/[rowId]/secrets/[column]: a new value, null to clear, or a stored bot. */
+export type SecretWrite = { value: string | null } | { fromBot: string };
+
+/** A runnable action of a settings row, as describe lists it. body goes to check and run unchanged. */
+export type RowAction = { group: string; name: string; label: string; description?: string; body: Record<string, unknown> };
+/** A read-only or editable extra of a settings row. The Dashboard renders by kind; name is opaque. */
+export type RowView = { group: string; name: string; kind: string; label: string; query: Record<string, string> };
+/** What an action's check answers: the card shown before it runs. */
+export type ActionCard = { title: string; rows: { label: string; value: string }[]; consequences: string[]; channels: string[] };
