@@ -1,5 +1,6 @@
 <script lang="ts">
  import { page } from '$app/state';
+ import PersonalRows from '$lib/components/design/PersonalRows.svelte';
  import Card from '$lib/components/generic/Card.svelte';
  import { type Snippet } from 'svelte';
  import type { LayoutServerData } from './$types';
@@ -17,12 +18,12 @@
  <title>Short URLs · Ayako Dashboard</title>
 </svelte:head>
 
-<div class="p-6 lg:p-10">
- <div class="mx-auto max-w-4xl space-y-10">
+<div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
+ <div class="max-w-4xl space-y-10">
   <header>
-   <p class="font-mono text-xs uppercase tracking-wide text-accent">PERSONAL · SHORT URLS</p>
-   <h1 class="font-display text-2xl font-700 tracking-tight text-paper mt-1">Short URLs</h1>
-   <p class="text-paper-dim mt-2 max-w-prose">
+   <p class="section-label">PERSONAL · SHORT URLS</p>
+   <h1 class="mt-2 font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">Short URLs</h1>
+   <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">
     Your short links and their visits.
    </p>
   </header>
@@ -53,11 +54,11 @@
      {/if}
 
      {#if urls.length}
-      <div class="border-t border-line divide-y divide-line">
+      <PersonalRows class="border-t border-line divide-y divide-line">
        {#each urls as url (url.id)}
         <ShortUrl {url} selected={selectedId === url.id} />
        {/each}
-      </div>
+      </PersonalRows>
      {:else}
       <p class="border-t border-line pt-4 text-sm text-paper-dim">
        No short links yet. Contact the Ayako team to enable URL shortening for your account.

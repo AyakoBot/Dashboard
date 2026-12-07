@@ -1,202 +1,77 @@
 <script lang="ts">
- import Card from '$lib/components/generic/Card.svelte';
- import clsx from 'clsx';
  import makeRequest from '$lib/scripts/util/makeRequest';
 
- const openExternal = (url: string) => {
-  if (typeof window === 'undefined') return;
-  window.open(url, '_blank', 'noopener');
- };
-
- const resourceLinks = [
-  {
-   label: 'API Documentation',
-   description: 'Comprehensive endpoint reference and usage examples',
-   action: () => openExternal('https://docs.ayakobot.com'),
-   icon: 'i-tabler-file-text'
-  },
-  {
-   label: 'Developer Discord',
-   description: 'Chat with the Ayako team and other integrators',
-   action: () => openExternal('https://support.ayakobot.com'),
-   icon: 'i-tabler-users'
-  },
-  {
-   label: 'Status Page',
-   description: 'Track incidents and maintenance windows in real-time',
-   action: () => openExternal('https://status.ayakobot.com'),
-   icon: 'i-tabler-chart-line'
-  }
- ];
-
- const integrationSteps = [
-  'Generate a personal API token and store it securely',
-  'Add the token to your environment variables or secret manager',
-  'Use the documented base URL and authenticated requests only',
-  'Set up monitoring and rotate the token regularly'
- ];
-
- const securityRules = [
-  'Rotating the token immediately invalidates the previous value.',
-  'Store tokens in encrypted secrets; never embed them in client code.',
-  'Contact support if you suspect a leak or unusual activity.'
+ const links = [
+  { label: 'API documentation', href: 'https://docs.ayakobot.com' },
+  { label: 'Support server', href: 'https://support.ayakobot.com' },
+  { label: 'Status page', href: 'https://status.ayakobot.com' }
  ];
 
  let token = $state<string | null>(null);
  let copied = $state(false);
- let isGenerating = $state(false);
- let feedback = $state<string | null>(null);
- let timeout: ReturnType<typeof setTimeout> | null = null;
+ let generating = $state(false);
+ let notice = $state('');
 
- const resetTimers = () => {
-  if (timeout) clearTimeout(timeout);
- };
-
- const generateToken = async () => {
-  if (isGenerating) return;
-
-  isGenerating = true;
-  feedback = null;
-
-  const response = await makeRequest(
-   { method: 'POST', path: '/@me/auth/generate' },
-   {},
-   fetch
-  ).catch(() => null);
-
-  if (!response?.token) {
-   feedback = 'Unable to generate a token right now. Please try again shortly.';
-   isGenerating = false;
-   return;
-  }
-
-  token = response.token;
-  feedback = 'New token generated. Copy it now; this value is shown once.';
+ const generate = async () => {
+  if (generating) return;
+  generating = true;
+  notice = '';
   copied = false;
-  resetTimers();
-  isGenerating = false;
+
+  const response = await makeRequest({ method: 'POST', path: '/@me/auth/generate' }, {}, fetch).catch(() => null);
+  if (response?.token) token = response.token;
+  else notice = 'The token could not be generated. Try again later.';
+  generating = false;
  };
 
- const copyToken = () => {
+ const copy = async () => {
   if (!token) return;
-
-  navigator.clipboard.writeText(token).catch(() => null);
-  copied = true;
-
-  resetTimers();
-  timeout = setTimeout(() => {
-   copied = false;
-   timeout = null;
-  }, 1200);
+  copied = await navigator.clipboard.writeText(token).then(
+   () => true,
+   () => false
+  );
+  if (!copied) notice = 'The token could not be copied. Select it and copy it by hand.';
  };
 </script>
 
 <svelte:head>
- <title>API Access · Ayako Dashboard</title>
+ <title>API access · Ayako Dashboard</title>
 </svelte:head>
 
-<div class="p-6 lg:p-10">
- <div class="max-w-4xl space-y-10">
+<div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
+ <div class="max-w-3xl">
   <header>
-   <p class="font-mono text-xs uppercase tracking-wide text-accent">Personal · Bot Settings</p>
-   <h1 class="font-display text-2xl font-700 tracking-tight text-paper mt-1">API Access</h1>
-   <p class="text-paper-dim mt-2 max-w-prose">
-    Your personal API token and the documentation for using it.
+   <p class="section-label">Personal</p>
+   <h1 class="font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper mt-2">API access</h1>
+   <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">
+    A token is shown once, when it is generated.
    </p>
   </header>
 
-  <Card title="Personal Access Token">
-    <div class="space-y-5">
-     <p class="text-sm text-paper-dim max-w-prose">
-      A token is shown once, when it is generated.
-     </p>
-
-     <div class="flex flex-wrap items-center gap-3">
-      <button
-       type="button"
-       class={clsx(token ? 'btn-danger-quiet h-9 px-4 text-sm' : 'btn-primary h-9 px-4 text-sm')}
-       disabled={isGenerating}
-       onclick={generateToken}
-      >
-       {isGenerating ? 'Generating…' : token ? 'Regenerate Token' : 'Generate Token'}
-      </button>
-      <button
-       type="button"
-       class="btn-link text-sm"
-       onclick={() => openExternal('https://docs.ayakobot.com')}
-      >
-       Visit API Docs
-      </button>
-     </div>
-
-     <div class="space-y-2">
-      <button
-       onclick={copyToken}
-       onkeydown={(event) => event.key === 'Enter' && copyToken()}
-       type="button"
-       class="w-full rounded-md border border-line-strong bg-plate-2 px-4 py-3 text-left transition-colors duration-120 hover:border-accent focus-ring"
-       aria-live="polite"
-      >
-       <div class="flex items-center justify-between gap-3">
-        <span
-         class={clsx(token ? 'font-mono text-sm text-paper break-all' : 'text-sm text-paper-faint')}
-        >
-         {token || 'Generate a token to reveal the value here'}
-        </span>
-        <span
-         class={clsx(copied ? 'i-tabler-check text-success shrink-0' : 'i-tabler-clipboard text-paper-faint shrink-0')}
-         aria-hidden="true"
-        ></span>
-       </div>
-      </button>
-      <p class="text-xs text-paper-faint">
-       {copied ? 'Copied.' : ''}
-      </p>
-      {#if feedback}
-       <p class="text-xs text-warning">{feedback}</p>
-      {/if}
-     </div>
-
-     <div class="border-t border-line pt-4">
-      <p class="section-label">Token security</p>
-      <ul class="mt-3 space-y-2">
-       {#each securityRules as rule (rule)}
-        <li class="flex items-start gap-2 text-sm text-paper-dim">
-         <span class="i-tabler-alert-triangle text-danger mt-0.5 shrink-0" aria-hidden="true"
-         ></span>
-         <span>{rule}</span>
-        </li>
-       {/each}
-      </ul>
-     </div>
+  <section class="mt-9">
+   <h2 class="section-label">Token</h2>
+   {#if token}
+    <div class="panel mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
+     <code class="min-w-0 font-mono text-sm text-paper break-all select-all">{token}</code>
+     <button type="button" class="btn-secondary shrink-0 px-3.5 py-1.5 text-sm" onclick={copy}>
+      {copied ? 'Copied' : 'Copy'}
+     </button>
     </div>
-  </Card>
-
-  <section class="border-t border-line pt-6">
-   <h2 class="text-lg font-600 text-paper">Integration Checklist</h2>
-   <ul class="mt-4 space-y-3">
-    {#each integrationSteps as step (step)}
-     <li class="flex items-start gap-3 text-sm text-paper-dim">
-      <span class="i-tabler-circle-check text-success mt-0.5 shrink-0" aria-hidden="true"></span>
-      <span>{step}</span>
-     </li>
-    {/each}
-   </ul>
+   {/if}
+   <p class="mt-3 text-sm text-paper-dim max-w-prose">Generating a token invalidates the one before it.</p>
+   <button type="button" class="btn-primary mt-3 px-4 py-2 text-sm" disabled={generating} onclick={generate}>
+    {generating ? 'Generating' : 'Generate a token'}
+   </button>
+   {#if notice}
+    <p class="mt-3 text-sm text-warning" role="alert">{notice}</p>
+   {/if}
   </section>
 
-  <section class="border-t border-line pt-6">
-   <h2 class="text-lg font-600 text-paper">Developer Resources</h2>
-   <ul class="mt-2 divide-y divide-line">
-    {#each resourceLinks as resource (resource.label)}
-     <li class="flex items-center gap-4 py-4">
-      <span class={clsx(resource.icon, 'text-lg text-paper-dim shrink-0')} aria-hidden="true"
-      ></span>
-      <div class="flex-1 min-w-0">
-       <p class="text-sm font-500 text-paper">{resource.label}</p>
-       <p class="text-xs text-paper-dim mt-0.5">{resource.description}</p>
-      </div>
-      <button type="button" class="btn-link text-sm" onclick={resource.action}>Open</button>
-     </li>
+  <section class="mt-10">
+   <h2 class="section-label">Links</h2>
+   <ul class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+    {#each links as link (link.href)}
+     <li><a class="link-quiet" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a></li>
     {/each}
    </ul>
   </section>

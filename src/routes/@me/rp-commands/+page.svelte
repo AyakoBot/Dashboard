@@ -1,6 +1,8 @@
 <script lang="ts">
  import { invalidateAll } from '$app/navigation';
  import { PUBLIC_FORWARD } from '$env/static/public';
+ import PersonalEmptySprig from '$lib/components/design/PersonalEmptySprig.svelte';
+ import PersonalRows from '$lib/components/design/PersonalRows.svelte';
  import Select from '$lib/components/generic/Select.svelte';
  import Switch from '$lib/components/generic/Switch.svelte';
  import { EVERYONE, type RPPatch } from '$lib/scripts/v3.js';
@@ -119,12 +121,12 @@
  <title>RP Commands · Ayako Dashboard</title>
 </svelte:head>
 
-<div class="p-6 lg:p-10">
- <div class="mx-auto max-w-4xl space-y-10">
+<div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
+ <div class="max-w-4xl space-y-10">
   <header>
-   <p class="font-mono text-xs uppercase tracking-wide text-accent">Personal · RP Commands</p>
-   <h1 class="mt-2 font-display text-2xl font-700 tracking-tight text-paper">RP command blocks</h1>
-   <p class="text-paper-dim mt-2 max-w-prose">
+   <p class="section-label">Personal · RP Commands</p>
+   <h1 class="mt-2 font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">RP command blocks</h1>
+   <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">
     A blocked command can be used neither on you nor by you on the other person.
    </p>
   </header>
@@ -153,7 +155,7 @@
    />
 
    {#if people.length}
-    <div class="panel divide-y divide-line">
+    <PersonalRows class="panel divide-y divide-line">
      {#each people as block (block.target)}
       {@const user = userById.get(block.target)}
       <div class="p-4">
@@ -234,9 +236,9 @@
        {/if}
       </div>
      {/each}
-    </div>
+    </PersonalRows>
    {:else}
-    <p class="text-sm text-paper-faint">You have not blocked anyone.</p>
+    <p class="relative w-fit text-sm text-paper-faint">You have not blocked anyone.<PersonalEmptySprig /></p>
    {/if}
   </section>
 

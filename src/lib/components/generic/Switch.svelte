@@ -32,7 +32,8 @@
  };
 </script>
 
-<div class="flex items-center gap-3 w-full">
+<!-- Full width only with a label of its own: a bare switch must not squeeze its neighbours in a row. -->
+<div class="flex items-center gap-3" class:w-full={!!(title || description)}>
  {#if title || description}
   <div class="flex-1 min-w-0">
    {#if title}

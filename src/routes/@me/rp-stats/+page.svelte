@@ -1,4 +1,6 @@
 <script lang="ts">
+ import PersonalEmptySprig from '$lib/components/design/PersonalEmptySprig.svelte';
+ import PersonalRows from '$lib/components/design/PersonalRows.svelte';
  import type { PageData } from './$types';
 
  const { data }: { data: PageData } = $props();
@@ -19,19 +21,19 @@
  <title>RP stats · Ayako Dashboard</title>
 </svelte:head>
 
-<div class="p-6 lg:p-10">
- <div class="mx-auto max-w-4xl space-y-10">
+<div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
+ <div class="max-w-4xl space-y-10">
   <header>
-   <p class="font-mono text-xs uppercase tracking-wide text-accent">Personal · RP Stats</p>
-   <h1 class="mt-2 font-display text-2xl font-700 tracking-tight text-paper">RP stats</h1>
-   <p class="text-paper-dim mt-2 max-w-prose">Your most frequent RP commands, in both directions.</p>
+   <p class="section-label">Personal · RP Stats</p>
+   <h1 class="mt-2 font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">RP stats</h1>
+   <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">Your most frequent RP commands, in both directions.</p>
   </header>
 
-  {#each sections as section (section.title)}
+  {#each sections as section, i (section.title)}
    <section class="space-y-3">
     <h2 class="text-lg font-600 text-paper">{section.title}</h2>
     {#if section.rows.length}
-     <div class="panel divide-y divide-line">
+     <PersonalRows class="panel divide-y divide-line">
       {#each section.rows as row (`${row.command}:${row.userId}`)}
        {@const u = userById.get(row.userId)}
        <div class="flex items-center justify-between gap-3 p-3">
@@ -51,9 +53,9 @@
         <p class="shrink-0 font-mono text-sm text-paper">{row.count.toLocaleString()}</p>
        </div>
       {/each}
-     </div>
+     </PersonalRows>
     {:else}
-     <p class="text-sm text-paper-faint">{section.empty}</p>
+     <p class="relative w-fit text-sm text-paper-faint">{section.empty}<PersonalEmptySprig flip={i === 1} /></p>
     {/if}
    </section>
   {/each}

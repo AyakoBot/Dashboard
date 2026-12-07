@@ -129,14 +129,14 @@
  <title>Reminders · Ayako Dashboard</title>
 </svelte:head>
 
-<div class="p-6 lg:p-10">
- <div class="mx-auto max-w-4xl space-y-10">
+<div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
+ <div class="max-w-4xl space-y-10">
   <header>
-   <p class="font-mono text-xs uppercase tracking-wide text-accent">Personal · Reminders</p>
+   <p class="section-label">Personal · Reminders</p>
    <div class="mt-2 flex flex-wrap items-start justify-between gap-4">
     <div>
-     <h1 class="font-display text-2xl font-700 tracking-tight text-paper">Reminders</h1>
-     <p class="text-paper-dim mt-2 max-w-prose">
+     <h1 class="font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">Reminders</h1>
+     <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">
       Ayako sends each reminder to your DMs at its time.
      </p>
     </div>
@@ -216,7 +216,6 @@
      <EmptyState
       illustration="empty"
       title="No reminders yet"
-      description="Create your first reminder and Ayako will notify you when it's time."
       actionLabel="Create your first reminder"
       actionIcon="i-tabler-bell-plus"
       onAction={() => (open = true)}
@@ -225,7 +224,6 @@
      <EmptyState
       illustration="search"
       title="No reminders match your filters"
-      description="Try clearing your search or switch back to all reminders."
       actionLabel="Clear filters"
       onAction={() => {
        searchQuery = '';

@@ -451,8 +451,8 @@
            </button>
            <span
             class={clsx(
-             'i-tabler-chevron-right text-base flex-shrink-0',
-             flatIndex === selectedIndex ? 'text-accent' : 'text-paper-faint'
+             'chevron i-tabler-chevron-right text-base flex-shrink-0',
+             flatIndex === selectedIndex ? 'chevron-on text-accent' : 'text-paper-faint'
             )}
             aria-hidden="true"
            ></span>
@@ -475,3 +475,15 @@
   </div>
  </div>
 {/if}
+
+<style>
+ /* The chosen row's chevron leans forward as the arrow keys move the selection. */
+ .chevron {
+  transition:
+   transform 0.2s var(--ease-organic),
+   color 0.2s var(--ease-organic);
+ }
+ .chevron-on {
+  transform: translateX(3px);
+ }
+</style>

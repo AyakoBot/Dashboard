@@ -1,5 +1,6 @@
 <script lang="ts">
  import { page } from '$app/state';
+ import ShellWilt from '$lib/components/design/ShellWilt.svelte';
  import { getErrorDefinition } from '$lib/scripts/errorDefinitions.js';
 
  const { status = 500, error, url } = $derived(page);
@@ -26,7 +27,8 @@
 </svelte:head>
 
 <div class="min-h-screen flex items-center justify-center p-6 bg-plate-0 texture-weave">
- <div class="max-w-xl w-full">
+ <div class="plate-block max-w-xl w-full">
+  <div class="wilt" aria-hidden="true"><ShellWilt /></div>
   <p class="font-mono text-accent text-sm mb-3" aria-hidden="true">
    ERR·{status}
   </p>
@@ -71,3 +73,19 @@
   </div>
  </div>
 </div>
+
+<style>
+ /* The wilted engraving sits behind the title; the block isolates it from the page ground. */
+ .plate-block {
+  position: relative;
+  isolation: isolate;
+ }
+ .wilt {
+  position: absolute;
+  right: 0;
+  top: -1.5rem;
+  z-index: -1;
+  opacity: 0.75;
+  pointer-events: none;
+ }
+</style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+ import Sprig from '$lib/components/design/Sprig.svelte';
  import { fade } from 'svelte/transition';
  import clsx from 'clsx';
  import type { Snippet } from 'svelte';
@@ -61,9 +62,13 @@
  transition:fade={{ duration: 180 }}
 >
  <!-- Icon tile -->
- <div class="w-12 h-12 rounded-md bg-plate-2 border border-line flex items-center justify-center">
-  <span class={clsx(illustrationIcon, 'text-xl text-paper-dim')} aria-hidden="true"></span>
- </div>
+ {#if illustration === 'empty'}
+  <Sprig size={56} />
+ {:else}
+  <div class="w-12 h-12 rounded-md bg-plate-2 border border-line flex items-center justify-center">
+   <span class={clsx(illustrationIcon, 'text-xl text-paper-dim')} aria-hidden="true"></span>
+  </div>
+ {/if}
 
  <!-- Text content -->
  <div class="mt-5 max-w-prose">
@@ -105,21 +110,5 @@
   </div>
  {/if}
 
- <!-- Quick tip -->
- {#if variant === 'default'}
-  <p class="mt-10 text-xs text-paper-faint max-w-prose">
-   Quick tip:
-   {#if illustration === 'empty'}
-    Start by creating your first item using the button above.
-   {:else if illustration === 'search'}
-    Try adjusting your search filters or search for something else.
-   {:else if illustration === 'connection'}
-    Check your internet connection and try refreshing the page.
-   {:else if illustration === 'error'}
-    If this problem persists, please contact support.
-   {:else}
-    Need help? Check out our documentation or contact support.
-   {/if}
-  </p>
- {/if}
+
 </div>

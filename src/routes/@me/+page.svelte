@@ -1,5 +1,6 @@
 <script lang="ts">
  import { fly } from 'svelte/transition';
+ import Bloom from '$lib/components/design/Bloom.svelte';
  import { getGuildIconUrl } from '$lib/utils/discord.js';
  import { getFavoriteServers } from '$lib/utils/serverFavorites.js';
  import { getRecentServers, getTimeSinceVisit } from '$lib/utils/serverTracking.js';
@@ -31,8 +32,8 @@
    href: '/@me/rp-commands'
   },
   {
-   label: 'Bot Settings',
-   description: 'API tokens and developer resources',
+   label: 'API access',
+   description: 'Your personal API token',
    icon: 'i-tabler-key',
    href: '/@me/bot'
   }
@@ -80,14 +81,15 @@
  <title>Overview · Ayako Dashboard</title>
 </svelte:head>
 
-<div class="p-6 lg:p-10">
- <div class="max-w-4xl space-y-10" in:fly={{ y: 4, duration: 180 }}>
+<div class="relative px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
+ <div class="engraving" aria-hidden="true"><Bloom size={300} color="var(--plate-4)" /></div>
+ <div class="relative max-w-4xl space-y-10" in:fly={{ y: 4, duration: 180 }}>
   <header>
-   <p class="font-mono text-xs uppercase tracking-wide text-accent">Personal · Overview</p>
-   <h1 class="font-display text-2xl font-700 tracking-tight text-paper mt-2">
+   <p class="section-label">Personal · Overview</p>
+   <h1 class="mt-2 font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper break-words">
     {data.user ? `${greeting}, ${data.user.username}` : greeting}
    </h1>
-   <p class="text-paper-dim mt-2 max-w-prose">
+   <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">
     Your reminders, short links, role-play commands and API access.
    </p>
   </header>
@@ -193,3 +195,23 @@
   </section>
  </div>
 </div>
+
+<style>
+ /*
+  * The engraving behind the title, as on a server's overview, without the sway. Its ink starts
+  * at the page's left edge, which has no border to be cut by. It bleeds upwards only on large
+  * screens, where the page begins at the top of the window and not under the navigation.
+  */
+ .engraving {
+  position: absolute;
+  left: -20px;
+  top: -20px;
+  opacity: 0.45;
+  pointer-events: none;
+ }
+ @media (min-width: 1024px) {
+  .engraving {
+   top: -90px;
+  }
+ }
+</style>

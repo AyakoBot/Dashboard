@@ -1,4 +1,6 @@
 <script lang="ts">
+ import PersonalEmptySprig from '$lib/components/design/PersonalEmptySprig.svelte';
+ import PersonalRows from '$lib/components/design/PersonalRows.svelte';
  import { getGuildIconUrl } from '$lib/utils/discord.js';
  import type { PageData } from './$types';
 
@@ -12,16 +14,16 @@
  <title>Balances · Ayako Dashboard</title>
 </svelte:head>
 
-<div class="p-6 lg:p-10">
- <div class="mx-auto max-w-4xl space-y-8">
+<div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
+ <div class="max-w-4xl space-y-8">
   <header>
-   <p class="font-mono text-xs uppercase tracking-wide text-accent">Personal · Economy</p>
-   <h1 class="mt-2 font-display text-2xl font-700 tracking-tight text-paper">Balances</h1>
-   <p class="text-paper-dim mt-2 max-w-prose">Your balance in every server with an economy.</p>
+   <p class="section-label">Personal · Economy</p>
+   <h1 class="mt-2 font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">Balances</h1>
+   <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">Your balance in every server with an economy.</p>
   </header>
 
   {#if rows.length}
-   <div class="panel divide-y divide-line">
+   <PersonalRows class="panel divide-y divide-line">
     {#each rows as row (row.guildId)}
      {@const g = guild(row.guildId)}
      {@const icon = g ? getGuildIconUrl(g.id, g.icon) : null}
@@ -39,9 +41,9 @@
       <p class="shrink-0 font-mono text-sm text-paper">{row.balance.toLocaleString()}</p>
      </div>
     {/each}
-   </div>
+   </PersonalRows>
   {:else}
-   <p class="text-sm text-paper-faint">You have no balance in any server yet.</p>
+   <p class="relative w-fit text-sm text-paper-faint">You have no balance in any server yet.<PersonalEmptySprig /></p>
   {/if}
  </div>
 </div>

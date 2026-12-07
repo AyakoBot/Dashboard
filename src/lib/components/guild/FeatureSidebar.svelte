@@ -3,7 +3,8 @@
   * The v3 features of one server, grouped by their Service category on one stem per group.
   * The leaf shows the state: enabled, enabled but its own bot is missing, or switched off
   * (which includes not set up).
-  * "/" focuses the filter. The star beside the name keeps the server as a favorite.
+  * "/" focuses the filter. The star beside the name keeps the server as a favorite and turns
+  * into place when it is set by hand.
   * Recents lists the features last viewed and, under a hairline, last edited in this browser.
   */
  import { page } from '$app/state';
@@ -26,6 +27,8 @@
 
  // Favorites live in localStorage, so the star is read in the browser, per server.
  let favorite = $state(false);
+ // Only a click settles the star; a star read from storage is simply there.
+ let settle = $state(false);
  $effect(() => {
   favorite = isFavoriteServer(guild.id);
  });
@@ -101,10 +104,18 @@
    aria-label="Favorite"
    aria-pressed={favorite}
    title={favorite ? 'Remove from favorites' : 'Add to favorites'}
-   onclick={() => (favorite = toggleFavoriteServer(guild.id))}
+   onclick={() => {
+    favorite = toggleFavoriteServer(guild.id);
+    settle = favorite;
+   }}
   >
    {#if favorite}
-    <span class="i-tabler-star-filled text-warning" aria-hidden="true"></span>
+    <span
+     class="i-tabler-star-filled text-warning"
+     class:settle
+     aria-hidden="true"
+     onanimationend={() => (settle = false)}
+    ></span>
    {:else}
     <span class="i-tabler-star" aria-hidden="true"></span>
    {/if}
@@ -175,3 +186,15 @@
   <p class="mt-4 px-2 text-sm italic text-paper-faint">No feature matches "{query}".</p>
  {/if}
 </aside>
+
+<style>
+ .settle {
+  animation: star-settle 300ms var(--ease-organic);
+ }
+ @keyframes star-settle {
+  from {
+   opacity: 0;
+   transform: rotate(-40deg);
+  }
+ }
+</style>

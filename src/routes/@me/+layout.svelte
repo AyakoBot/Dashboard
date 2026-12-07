@@ -18,7 +18,7 @@
     { href: '/@me/balances', label: 'Balances' },
     { href: '/@me/apps', label: 'Linked apps' },
     { href: '/@me/short-urls', label: 'Short URLs' },
-    { href: '/@me/bot', label: 'Bot settings' }
+    { href: '/@me/bot', label: 'API access' }
    ]
   },
   ...(data.isDev

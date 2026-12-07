@@ -6,6 +6,8 @@
  import clsx from 'clsx';
  import { fly } from 'svelte/transition';
  import { flip } from 'svelte/animate';
+ import { quintOut } from 'svelte/easing';
+ import { prefersReducedMotion } from 'svelte/motion';
  import {
   notificationStore,
   removeNotification,
@@ -24,6 +26,16 @@
   warning: 'i-tabler-alert-triangle',
   info: 'i-tabler-info-circle'
  };
+
+ /* A slip pushed in from the edge: it slides the width of the margin and its tilt settles flat.
+    quintOut is --ease-organic. Svelte runs transitions outside the stylesheet, so the global
+    reduced-motion rule cannot reach them; the duration is zeroed here. */
+ const slipIn = (_node: Element) => ({
+  duration: prefersReducedMotion.current ? 0 : 280,
+  easing: quintOut,
+  css: (t: number, u: number) =>
+   `opacity: ${t}; transform: translateX(${u * 14}px) rotate(${u * 1.5}deg);`
+ });
 </script>
 
 <!-- Notification Container -->
@@ -39,7 +51,8 @@
    class="panel-2 shadow-overlay p-4 pointer-events-auto"
    role="alert"
    aria-live={notification.type === 'error' ? 'assertive' : 'polite'}
-   transition:fly={{ y: 4, duration: 180 }}
+   in:slipIn
+   out:fly={{ y: 4, duration: prefersReducedMotion.current ? 0 : 180 }}
    animate:flip={{ duration: 200 }}
   >
    <div class="flex items-start gap-3">

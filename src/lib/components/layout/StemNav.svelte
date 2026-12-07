@@ -69,4 +69,32 @@
   justify-content: center;
   transform: translateY(-50%);
  }
+ /* The current page's mark opens like a bud: two petals part behind it. Closed, they are unseen. */
+ .mark::before,
+ .mark::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: 50%;
+  bottom: calc(50% + 2px);
+  width: 6px;
+  height: 6px;
+  border-radius: 0 100% 0 100%;
+  background: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 100% 100%;
+  transform: rotate(45deg);
+  transition:
+   transform 300ms var(--ease-organic),
+   opacity 300ms var(--ease-organic);
+ }
+ li:has(> a[aria-current='page']) > .mark::before {
+  opacity: 1;
+  transform: rotate(3deg);
+ }
+ li:has(> a[aria-current='page']) > .mark::after {
+  opacity: 1;
+  transform: rotate(80deg);
+ }
 </style>

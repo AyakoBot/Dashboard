@@ -35,7 +35,8 @@
  <div class="engraving" aria-hidden="true"><Bloom size={420} color="var(--plate-4)" /></div>
  <div class="sprig" aria-hidden="true"><Sprig size={120} /></div>
 
- <section class="on-sheet slip relative w-full max-w-md px-7 pt-9 pb-7 -rotate-[0.6deg]" aria-labelledby="notjoined-title">
+ <section class="on-sheet slip settle relative w-full max-w-md px-7 pt-9 pb-7 -rotate-[0.6deg]" aria-labelledby="notjoined-title">
+  <span class="pressed" aria-hidden="true"><Bloom size={112} color="var(--petal-soft)" /></span>
   <Tape class="-top-2.5 left-1/2 -ml-9" angle={-3} />
   <p class="label-sheet">Server · Without Ayako</p>
   <div class="mt-3 flex items-center gap-3.5">
@@ -86,6 +87,31 @@
   opacity: 0.6;
   transform: rotate(-22deg);
   pointer-events: none;
+ }
+ /* The slip is laid down once: it moves, it never fades, so its text is readable at once. */
+ .settle {
+  animation: settle 450ms var(--ease-organic) backwards;
+ }
+ @keyframes settle {
+  from {
+   transform: translateY(-10px) rotate(0.8deg);
+  }
+ }
+ /* A flower pressed into the slip's empty corner, cut off by the paper's edge. */
+ .pressed {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+ }
+ .pressed :global(svg) {
+  position: absolute;
+  right: -30px;
+  bottom: -44px;
+  opacity: 0.45;
+  transform: rotate(20deg);
  }
  .seal {
   width: 52px;

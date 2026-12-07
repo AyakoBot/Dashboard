@@ -1,8 +1,8 @@
 <script lang="ts">
  /**
-  * The server picker: a search seal on top that opens the full picker (Ctrl K; servers without
-  * Ayako, servers the user only belongs to), one pressed seal per server the user manages and
-  * Ayako is on, and the personal area at the end. Vertical on desktop, a horizontal strip on small screens.
+  * The server picker: the personal area first, then a search seal that opens the full picker
+  * (Ctrl K; servers without Ayako, servers the user only belongs to), then one pressed seal per
+  * server the user manages and Ayako is on. Vertical on desktop, a horizontal strip on small screens.
   */
  import { goto } from '$app/navigation';
  import { page } from '$app/state';
@@ -45,6 +45,26 @@
  class="rail flex lg:flex-col items-center gap-3 bg-plate-1 px-3 py-2 lg:px-0 lg:py-5 lg:w-16 shrink-0 overflow-x-auto lg:overflow-x-visible lg:overflow-y-auto hide-scrollbar"
 >
  {#if user}
+  <a
+   href="/@me"
+   class="seal focus-ring"
+   aria-current={inPersonal ? 'page' : undefined}
+   aria-label="Your area, {user.username}"
+   title={user.username}
+  >
+   {#if user.avatar}
+    <img
+     src={getUserAvatarUrl(user.id, user.avatar)}
+     alt=""
+     width="34"
+     height="34"
+     class="rounded-full"
+    />
+   {:else}
+    <span aria-hidden="true">@</span>
+   {/if}
+  </a>
+
   <button
    type="button"
    class="seal seal-search focus-ring"
@@ -73,26 +93,6 @@
     {/if}
    </a>
   {/each}
-
-  <a
-   href="/@me"
-   class="seal lg:mt-auto ml-auto lg:ml-0 focus-ring"
-   aria-current={inPersonal ? 'page' : undefined}
-   aria-label="Your area, {user.username}"
-   title={user.username}
-  >
-   {#if user.avatar}
-    <img
-     src={getUserAvatarUrl(user.id, user.avatar)}
-     alt=""
-     width="34"
-     height="34"
-     class="rounded-full"
-    />
-   {:else}
-    <span aria-hidden="true">@</span>
-   {/if}
-  </a>
  {:else}
   <button
    type="button"
@@ -158,6 +158,35 @@
   box-shadow:
    inset 0 0 0 2px var(--paper),
    inset 0 0 0 3px var(--plate-4);
+ }
+ /* An ink stroke round the seal that does not quite close: it swings in on hover and stays
+    on the current seal. Outside the box, so nothing moves. */
+ .seal::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 1px solid var(--leaf-soft);
+  border-bottom-color: transparent;
+  opacity: 0;
+  transform: rotate(-58deg);
+  pointer-events: none;
+  transition:
+   opacity 0.3s var(--ease-organic),
+   transform 0.3s var(--ease-organic);
+ }
+ .seal:hover::after {
+  opacity: 0.7;
+  transform: rotate(-14deg);
+ }
+ .seal[aria-current='page']::after {
+  border-color: var(--paper-faint);
+  border-bottom-color: transparent;
+  opacity: 1;
+  transform: rotate(-14deg);
+ }
+ .seal:focus-visible::after {
+  opacity: 0;
  }
  .seal-search {
   border-style: dashed;

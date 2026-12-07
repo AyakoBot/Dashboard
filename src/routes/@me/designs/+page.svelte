@@ -20,6 +20,7 @@
  import Bloom from '$lib/components/design/Bloom.svelte';
  import Flourish from '$lib/components/design/Flourish.svelte';
  import Sprig from '$lib/components/design/Sprig.svelte';
+ import ShellWilt from '$lib/components/design/ShellWilt.svelte';
  import Tape from '$lib/components/design/Tape.svelte';
  import StemNav, { type StemGroup } from '$lib/components/layout/StemNav.svelte';
 
@@ -377,6 +378,7 @@
     <div class="mt-6 flex flex-wrap items-end gap-8 text-paper-faint">
      <figure class="m-0 grid justify-items-center gap-1"><Bloom size={96} color="var(--accent)" /><figcaption class="section-label">Bloom</figcaption></figure>
      <figure class="m-0 grid justify-items-center gap-1"><Sprig size={96} /><figcaption class="section-label">Sprig</figcaption></figure>
+     <figure class="m-0 grid justify-items-center gap-1"><ShellWilt size={96} color="var(--paper-faint)" /><figcaption class="section-label">Wilt</figcaption></figure>
      <figure class="m-0 grid justify-items-center gap-1"><Flourish width={180} color="var(--paper-faint)" /><figcaption class="section-label">Flourish</figcaption></figure>
      <div class="w-60"><StemNav groups={stemDemo} current="#folio-bud" /></div>
     </div>

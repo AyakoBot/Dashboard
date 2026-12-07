@@ -5,7 +5,8 @@
   * change reveals or hides update at once.
   */
  import ChatText from '$lib/components/chat/ChatText.svelte';
- import { mentionNames, type MentionNames } from '$lib/components/chat/mentions.js';
+ import { memberNames, mentionNames, parseMentions, type MentionNames } from '$lib/components/chat/mentions.js';
+ import Flourish from '$lib/components/design/Flourish.svelte';
  import Button from '$lib/components/generic/Button.svelte';
  import PluginField from '$lib/components/guild/PluginField.svelte';
  import type { GETGuildPlugin, POSTGuildPluginRow } from '$lib/scripts/index.js';
@@ -31,18 +32,37 @@
  const rowId = $derived(row?.id ?? (schema.multiRow ? null : data.guildId));
 
  // Entry labels and notes come from Service and can name a role, channel or member as a mention.
+ let users = $state<Record<string, string>>({});
+ // Plain Set on purpose: bookkeeping only, nothing renders from it.
+ const asked = new Set<string>();
+ $effect(() => {
+  const texts = schema.rows.flatMap((r) => [r.label, r.subtitle ?? '', r.summary ?? '', ...Object.values(r.footers)]);
+  const missing = [
+   ...new Set(texts.flatMap((t) => parseMentions(t)).flatMap((m) => (m.kind === 'user' ? [m.id] : [])))
+  ].filter((id) => !asked.has(id));
+  if (!missing.length) return;
+  missing.forEach((id) => asked.add(id));
+  void memberNames(data.guildId, missing).then((found) => Object.assign(users, found));
+ });
  setContext<MentionNames>(mentionNames, {
   channel: (id) => data.channels.find((c) => c.id === id)?.name ?? 'deleted-channel',
   role: (id) => data.roles.find((r) => r.id === id) ?? { name: 'deleted-role' },
-  user: (id) => id,
+  user: (id) => users[id] ?? id,
   setting: () => null
  });
 
  const saving = new SvelteMap<string, boolean>();
  const errors = new SvelteMap<string, string>();
+ // Fields that saved a moment ago show a leaf and "Saved". Keyed by feature, entry and column,
+ // so the mark cannot turn up on another entry's field; the timer takes it away again.
+ const saved = new SvelteMap<string, ReturnType<typeof setTimeout>>();
+ const savedKey = (column: string) => `${data.setting}/${rowId}/${column}`;
 
  const save = async (column: string, value: unknown) => {
   if (!rowId) return;
+  const key = savedKey(column);
+  clearTimeout(saved.get(key));
+  saved.delete(key);
   saving.set(column, true);
   errors.delete(column);
   const res = await fetch('/api', {
@@ -59,6 +79,8 @@
   if (res?.ok) {
    schema = (await res.json()) as GETGuildPlugin;
    noteEdited(data.guildId, data.setting);
+   // Outlasts the mark's fade in PluginField (gone after 2.5s).
+   saved.set(key, setTimeout(() => saved.delete(key), 2600));
    return;
   }
   if (unsure(res)) {
@@ -171,10 +193,22 @@
         type="button"
         role="tab"
         aria-selected={r.id === row?.id}
-        class="px-3.5 py-1.5 rounded-[0.35rem_1rem_0.35rem_1rem] border border-line text-sm text-paper-dim hover:bg-plate-3 hover:text-paper aria-[selected=true]:bg-plate-3 aria-[selected=true]:text-paper aria-[selected=true]:border-line-strong focus-ring"
+        class="px-3.5 py-1.5 rounded-[0.35rem_1rem_0.35rem_1rem] border border-line text-sm text-paper-dim transition-colors duration-200 hover:bg-plate-3 hover:text-paper aria-[selected=true]:bg-plate-3 aria-[selected=true]:text-paper aria-[selected=true]:border-line-strong focus-ring"
         onclick={() => select(r.id)}
        >
-        <ChatText text={r.label} plain />
+        <span class="tab-label">
+         <ChatText text={r.label} plain />
+         <!-- The open entry is underlined by hand: the stroke of the Flourish's stem. -->
+         <svg class="ink" viewBox="5 10 102 5" preserveAspectRatio="none" fill="none" aria-hidden="true">
+          <path
+           d="M8 13 C 40 13 70 11 104 13"
+           stroke="var(--accent)"
+           stroke-width="1.5"
+           stroke-linecap="round"
+           vector-effect="non-scaling-stroke"
+          />
+         </svg>
+        </span>
        </button>
       {/each}
      </div>
@@ -207,7 +241,10 @@
    {#each schema.groups as group (group.id)}
     {@const reason = row?.hiddenGroups[group.id]}
     <section class="mt-10" aria-labelledby="g-{group.id}">
-     <h2 id="g-{group.id}" class="font-display text-xl font-600 text-paper">{group.label}</h2>
+     <div class="flex items-center gap-3">
+      <h2 id="g-{group.id}" class="min-w-0 font-display text-xl font-600 text-paper">{group.label}</h2>
+      <span class="trail" aria-hidden="true"><Flourish width={180} /></span>
+     </div>
      {#if group.description}<p class="mt-1 text-sm text-paper-dim max-w-prose whitespace-pre-line">{group.description}</p>{/if}
 
      {#if reason !== undefined}
@@ -229,6 +266,7 @@
            roles={data.roles}
            channels={data.channels}
            saving={saving.get(field.column) ?? false}
+           saved={saved.has(savedKey(field.column))}
            error={errors.get(field.column) ?? ''}
            onsave={(value) => save(field.column, value)}
           />
@@ -248,3 +286,42 @@
   {/if}
  </div>
 </div>
+
+<style>
+ /* The open entry's underline. It is drawn from the left when the entry opens. */
+ .tab-label {
+  position: relative;
+  display: inline-block;
+ }
+ .ink {
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 5px;
+  pointer-events: none;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 250ms var(--ease-organic);
+ }
+ [aria-selected='true'] .ink {
+  clip-path: inset(0 0 0 0);
+ }
+
+ /*
+  * The right half of the Flourish trails after a group heading. It takes only the room the
+  * heading leaves and is cut short before it would make the heading wrap.
+  */
+ .trail {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 90px;
+  height: 20px;
+  overflow: hidden;
+  pointer-events: none;
+ }
+ .trail :global(svg) {
+  display: block;
+  max-width: none;
+  margin-left: -86px;
+ }
+</style>

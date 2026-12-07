@@ -22,6 +22,7 @@
   roles,
   channels,
   saving = false,
+  saved = false,
   error = '',
   onsave
  }: {
@@ -30,6 +31,8 @@
   roles: RRole[];
   channels: RChannel[];
   saving?: boolean;
+  /** True for a moment after this field's save succeeded. */
+  saved?: boolean;
   error?: string;
   onsave: (value: unknown) => void;
  } = $props();
@@ -165,7 +168,27 @@
 <div class="field py-3.5 border-t border-line">
  <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
   <label for={id} class="font-500 text-paper">{field.label}</label>
-  {#if saving}<span class="font-mono text-[0.6875rem] text-paper-faint" aria-live="polite">Saving</span>{/if}
+  {#if saving || saved}
+   <!-- One live region for both words, so "Saved" is announced when it replaces "Saving". -->
+   <span class="font-mono text-[0.6875rem] text-paper-faint" aria-live="polite">
+    {#if saving}
+     Saving
+    {:else}
+     <span class="saved">
+      <!-- A leaf of the Flourish. It hangs in the row's gap and takes no room of its own. -->
+      <svg class="saved-leaf text-success" viewBox="51 -1 15 16" fill="none" aria-hidden="true">
+       <path
+        d="M64 13 C 58 9 54 5 53 1 C 59 3 63 8 64 13 Z"
+        pathLength="1"
+        stroke="currentColor"
+        stroke-width="1.4"
+        stroke-linejoin="round"
+       />
+      </svg>Saved</span
+     >
+    {/if}
+   </span>
+  {/if}
  </div>
  {#if field.description}
   <p class="mt-0.5 text-sm text-paper-dim max-w-prose whitespace-pre-line">{field.description}</p>
@@ -252,3 +275,42 @@
   </details>
  {/if}
 </div>
+
+<style>
+ /* "Saved" comes in with its leaf and fades by itself; the page removes it shortly after. */
+ .saved {
+  position: relative;
+  display: inline-block;
+  animation:
+   saved-in 250ms var(--ease-organic),
+   saved-out 300ms var(--ease-organic) 2200ms forwards;
+ }
+ .saved-leaf {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: 11px;
+  height: 12px;
+  margin: -7px 4px 0 0;
+  pointer-events: none;
+ }
+ .saved-leaf path {
+  stroke-dasharray: 1;
+  animation: saved-draw 300ms var(--ease-organic) backwards;
+ }
+ @keyframes saved-in {
+  from {
+   opacity: 0;
+  }
+ }
+ @keyframes saved-out {
+  to {
+   opacity: 0;
+  }
+ }
+ @keyframes saved-draw {
+  from {
+   stroke-dashoffset: 1;
+  }
+ }
+</style>

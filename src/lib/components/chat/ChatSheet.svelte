@@ -5,6 +5,9 @@
   * composer disabled; it never shows canned replies. While a request runs (`busy`) the
   * composer is disabled too; `error` is the API's message for the last failed request.
   */
+ import Bloom from '$lib/components/design/Bloom.svelte';
+ import Leaf from '$lib/components/design/Leaf.svelte';
+ import Sprig from '$lib/components/design/Sprig.svelte';
  import Tape from '$lib/components/design/Tape.svelte';
  import TornEdge from '$lib/components/design/TornEdge.svelte';
  import { page } from '$app/state';
@@ -12,7 +15,7 @@
  import { setContext, tick } from 'svelte';
  import ChatItemView from './ChatItem.svelte';
  import ChatPrivacy from './ChatPrivacy.svelte';
- import { mentionNames, parseMentions, type MentionNames } from './mentions.js';
+ import { memberNames, mentionNames, parseMentions, type MentionNames } from './mentions.js';
  import type { ChatItem } from './types.js';
 
  const {
@@ -164,20 +167,7 @@
   );
   if (!missing.length) return;
   missing.forEach((id) => asked.add(id));
-  fetch('/api', {
-   method: 'POST',
-   headers: { 'Content-Type': 'application/json' },
-   body: JSON.stringify({
-    method: 'POST',
-    path: `/guilds/${page.params.guildId}/member-search`,
-    body: { ids: missing.slice(0, 100) }
-   })
-  })
-   .then((r) => (r.ok ? r.json() : []))
-   .then((found: { id: string; username: string; global_name: string | null }[]) => {
-    for (const u of found) users[u.id] = u.global_name ?? u.username;
-   })
-   .catch(() => {});
+  void memberNames(page.params.guildId ?? '', missing).then((found) => Object.assign(users, found));
  });
 
  // While the lists load a name reads "…"; when they cannot be loaded the id stands in.
@@ -200,6 +190,18 @@
    return null;
   }
  });
+
+ // ---- a new item settles onto the paper once. Every reply replaces the whole list, so the
+ // sheet remembers what already lay on it. Null until the first render: a loaded conversation
+ // never moves. A plain variable on purpose, nothing renders from a change to it.
+ let laid: { ids: Set<string>; said: (string | null)[] } | null = null;
+ $effect(() => {
+  laid = { ids: new Set(items.map((i) => i.id)), said: items.map((i) => (i.kind === 'user' ? i.text : null)) };
+ });
+ // The user's own turn comes back from the server under a new id: same place, same words.
+ // ponytail: matched by position, so it settles a second time if the server ever trims old turns.
+ const fresh = (item: ChatItem, i: number) =>
+  !!laid && !laid.ids.has(item.id) && !(item.kind === 'user' && laid.said[i] === item.text);
 
  const send = () => {
   const text = draft.trim();
@@ -224,7 +226,13 @@
 
  {#if connected && agreed === false}<ChatPrivacy onagree={agree} />{/if}
 
- <div inert={locked} class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 px-6 pt-2 pb-6" role="log" aria-label="Conversation" aria-live="polite">
+ <div inert={locked} class="relative flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 px-6 pt-2 pb-6" role="log" aria-label="Conversation" aria-live="polite">
+  {#if items.length === 0}
+   <div class="empty-ink" aria-hidden="true">
+    <span class="empty-sprig"><Sprig size={128} color="var(--quill-faint)" /></span>
+    <span class="empty-bloom"><Bloom size={58} color="var(--quill-faint)" /></span>
+   </div>
+  {/if}
   {#if !connected && items.length === 0}
    <div class="card-sheet relative mt-2 px-5 py-4">
     <Tape class="-top-2.5 left-8" angle={-4} />
@@ -235,10 +243,14 @@
     </p>
    </div>
   {/if}
-  {#each items as item (item.id)}
-   <ChatItemView {item} {onconfirm} {ondismiss} {onrevert} {onreview} />
+  {#each items as item, i (item.id)}
+   <div class="flex flex-col" class:settle={fresh(item, i)}>
+    <ChatItemView {item} {onconfirm} {ondismiss} {onrevert} {onreview} />
+   </div>
   {/each}
-  {#if busy}<p class="label-sheet">Working</p>{/if}
+  {#if busy}
+   <p class="label-sheet flex items-center gap-2"><span class="working-mark" aria-hidden="true"><Leaf state="grown" /></span>Working</p>
+  {/if}
  </div>
 
  <form
@@ -335,6 +347,49 @@
   position: absolute;
   left: -15px;
   top: 0;
+ }
+ /* A new item settles onto the paper. Fill is backwards only, so nothing keeps a transform. */
+ .settle {
+  animation: settle 200ms var(--ease-organic) backwards;
+ }
+ @keyframes settle {
+  from {
+   opacity: 0;
+   transform: translateY(6px);
+  }
+ }
+ /* The running mark blooms once beside "Working" and then stays still. */
+ .working-mark {
+  display: inline-flex;
+  animation: bloom 450ms var(--ease-organic) backwards;
+ }
+ /* A pencilled specimen in the corner of the sheet while nothing is written on it. */
+ .empty-ink {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1rem;
+  width: 128px;
+  height: 136px;
+  opacity: 0.55;
+  pointer-events: none;
+ }
+ .empty-ink :global(svg) {
+  display: block;
+ }
+ .empty-sprig,
+ .empty-bloom {
+  position: absolute;
+  bottom: 0;
+ }
+ .empty-sprig {
+  right: 0;
+  transform: rotate(8deg);
+  transform-origin: 50% 100%;
+ }
+ .empty-bloom {
+  left: 0;
+  bottom: 10px;
+  transform: rotate(-14deg);
  }
  @media (max-width: 1023px) {
   .sheet {

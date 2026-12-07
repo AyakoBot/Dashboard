@@ -112,7 +112,9 @@ export default defineConfig({
   'i-tabler-trending-up',
   'i-tabler-message',
   'i-tabler-user-x',
-  'i-tabler-search-off'
+  'i-tabler-search-off',
+  'i-tabler-wifi-off',
+  'i-tabler-package-off'
  ],
  theme: {
   breakpoints: {

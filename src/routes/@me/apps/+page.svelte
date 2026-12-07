@@ -1,6 +1,8 @@
 <script lang="ts">
  import { invalidateAll } from '$app/navigation';
  import { PUBLIC_FORWARD } from '$env/static/public';
+ import PersonalEmptySprig from '$lib/components/design/PersonalEmptySprig.svelte';
+ import PersonalRows from '$lib/components/design/PersonalRows.svelte';
  import Timestamp from '$lib/components/generic/Timestamp.svelte';
  import type { LinkedApp } from '$lib/scripts/v3.js';
  import type { PageData } from './$types';
@@ -42,12 +44,12 @@
  <title>Linked apps · Ayako Dashboard</title>
 </svelte:head>
 
-<div class="p-6 lg:p-10">
- <div class="mx-auto max-w-4xl space-y-8">
+<div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
+ <div class="max-w-4xl space-y-8">
   <header>
-   <p class="font-mono text-xs uppercase tracking-wide text-accent">Personal · Linked apps</p>
-   <h1 class="mt-2 font-display text-2xl font-700 tracking-tight text-paper">Linked apps</h1>
-   <p class="text-paper-dim mt-2 max-w-prose">
+   <p class="section-label">Personal · Linked apps</p>
+   <h1 class="mt-2 font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">Linked apps</h1>
+   <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">
     The bots you have signed in to with Discord, and what each one may access.
    </p>
   </header>
@@ -57,7 +59,7 @@
   {/if}
 
   {#if data.items.length}
-   <div class="panel divide-y divide-line">
+   <PersonalRows class="panel divide-y divide-line">
     {#each data.items as app (app.botId)}
      <div class="p-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -112,9 +114,9 @@
       </div>
      </div>
     {/each}
-   </div>
+   </PersonalRows>
   {:else}
-   <p class="text-sm text-paper-faint">You have not linked any app.</p>
+   <p class="relative w-fit text-sm text-paper-faint">You have not linked any app.<PersonalEmptySprig /></p>
   {/if}
  </div>
 </div>

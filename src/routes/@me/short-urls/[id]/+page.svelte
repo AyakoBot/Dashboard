@@ -5,7 +5,10 @@
  import Timestamp from '$lib/components/generic/Timestamp.svelte';
  import makeRequest from '$lib/scripts/util/makeRequest';
  import { onMount } from 'svelte';
- import type { GETResponse as GETUses } from '@ayako/server/src/routes/v1/@me/short-urls/[id]/uses/+server.js';
+
+ // The v3 route names the time usedAt; the route it replaces says timestamp.
+ type GETUses = { usedAt?: number; timestamp?: number }[];
+ const at = (use: GETUses[number]) => use.usedAt ?? use.timestamp ?? 0;
 
  let uses: Promise<GETUses> | null = $state(null);
 
@@ -18,7 +21,7 @@
 
   uses = makeRequest({ method: 'GET', path: '/@me/short-urls/:id/uses' }, { id }, fetch).then(
    (r) => {
-    if (r) return r;
+    if (r) return r as GETUses;
     throw new Error('Unable to fetch usage data');
    }
   );
@@ -48,13 +51,13 @@
  {:then history}
   {#if history?.length}
    <ol class="border-t border-line divide-y divide-line">
-    {#each history.toSorted((a, b) => b.timestamp - a.timestamp) as use, index (index)}
+    {#each history.toSorted((a, b) => at(b) - at(a)) as use, index (index)}
      <li class="flex flex-wrap items-center justify-between gap-3 py-2.5">
       <span class="flex items-center gap-3">
        <span class="w-8 shrink-0 font-mono text-xs text-paper-faint">#{index + 1}</span>
-       <Timestamp time={use.timestamp} />
+       <Timestamp time={at(use)} />
       </span>
-      <Timestamp time={use.timestamp} type="R" />
+      <Timestamp time={at(use)} type="R" />
      </li>
     {/each}
    </ol>

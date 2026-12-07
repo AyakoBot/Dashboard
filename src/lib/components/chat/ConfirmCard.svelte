@@ -19,13 +19,18 @@
   ondismiss?: () => void;
   onrevert?: () => void;
  } = $props();
+
+ // The stamp is pressed when the change is confirmed on this sheet. A receipt that was
+ // already stamped when the conversation loaded lies still.
+ // svelte-ignore state_referenced_locally
+ const arrivedStamped = item.state === 'done';
 </script>
 
-<section class="card-sheet relative" class:opacity-60={item.state === 'dismissed'} aria-label={item.title}>
+<section class="card-sheet card relative" class:opacity-60={item.state === 'dismissed'} aria-label={item.title}>
  <header class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-5 pt-3.5 pb-2.5 border-b border-quill/15">
   <h3 class="font-display text-lg font-600 leading-tight">{item.title}</h3>
   {#if item.state === 'done'}
-   <span class="stamp">{item.stamp ?? 'Saved'}</span>
+   <span class="stamp" class:press={!arrivedStamped}>{item.stamp ?? 'Saved'}</span>
   {:else if item.state === 'dismissed'}
    <span class="label-sheet">{item.stamp ?? 'Dismissed'}</span>
   {:else if item.state === 'failed'}
@@ -77,6 +82,10 @@
 </section>
 
 <style>
+ /* A dismissed card fades back instead of jumping. */
+ .card {
+  transition: opacity 300ms var(--ease-organic);
+ }
  .rows {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -110,7 +119,11 @@
   box-shadow:
    inset 0 0 0 1px var(--sheet-warm),
    0 0 0 1px var(--moss);
-  animation: stamp-press 0.45s var(--ease-organic) both;
+  opacity: 0.95;
+  transform: rotate(-6deg);
+ }
+ .press {
+  animation: stamp-press 0.45s var(--ease-organic) backwards;
  }
  @media (max-width: 520px) {
   .rows {

@@ -21,7 +21,7 @@
  <div class="engraving" aria-hidden="true"><Bloom size={420} color="var(--plate-4)" /></div>
  <div class="sprig" aria-hidden="true"><Sprig size={120} /></div>
 
- <section class="on-sheet slip relative w-full max-w-md px-7 pt-9 pb-7 -rotate-[0.6deg]" aria-labelledby="signin-title">
+ <section class="laid on-sheet slip relative w-full max-w-md px-7 pt-9 pb-7 -rotate-[0.6deg]" aria-labelledby="signin-title">
   <Tape class="-top-2.5 left-1/2 -ml-9" angle={-3} />
   <p class="label-sheet">Ayako · Dashboard</p>
   {#if returning}
@@ -69,6 +69,15 @@
  }
  .discord:hover {
   background: #4752c4;
+ }
+ /* The slip is laid on the plate once: visible from the first frame, it only comes to rest. */
+ .laid {
+  animation: settle 450ms var(--ease-organic) backwards;
+ }
+ @keyframes settle {
+  from {
+   transform: translateY(10px) rotate(0.5deg);
+  }
  }
  .sprig {
   position: absolute;

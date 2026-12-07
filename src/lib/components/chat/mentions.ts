@@ -37,3 +37,16 @@ export type MentionNames = {
 };
 
 export const mentionNames = 'chat-mentions';
+
+/** Display names of members by id, through the dashboard's API proxy. Ids nobody answers for are left out. */
+export const memberNames = (guildId: string, ids: string[]): Promise<Record<string, string>> =>
+ fetch('/api', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ method: 'POST', path: `/guilds/${guildId}/member-search`, body: { ids: ids.slice(0, 100) } })
+ })
+  .then((r) => (r.ok ? r.json() : []))
+  .then((found: { id: string; username: string; global_name: string | null }[]) =>
+   Object.fromEntries(found.map((u) => [u.id, u.global_name ?? u.username]))
+  )
+  .catch(() => ({}));
