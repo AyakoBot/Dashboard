@@ -76,6 +76,7 @@
 
   if (single) {
    selectedOptions.splice(0, selectedOptions.length, opt as TOption);
+   selectSearch = '';
   } else {
    if (isSelected(opt)) {
     const index = selectedOptions.findIndex((s) => {
@@ -137,6 +138,7 @@
     bind:this={element}
     bind:value={selectSearch}
     onclick={() => labelClick(true)}
+    oninput={() => (expanded = true)}
     onkeydown={(e) => {
      if (e.key === 'Enter') {
       labelClick(true);

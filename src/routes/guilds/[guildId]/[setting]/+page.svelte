@@ -4,11 +4,14 @@
   * through the settings bridge and the page takes the fresh schema back, so fields that a
   * change reveals or hides update at once.
   */
+ import ChatText from '$lib/components/chat/ChatText.svelte';
+ import { mentionNames, type MentionNames } from '$lib/components/chat/mentions.js';
  import Button from '$lib/components/generic/Button.svelte';
  import PluginField from '$lib/components/guild/PluginField.svelte';
  import type { GETGuildPlugin, POSTGuildPluginRow } from '$lib/scripts/index.js';
  import { noteEdited } from '$lib/stores/recentFeatures.svelte.js';
  import { page } from '$app/state';
+ import { setContext } from 'svelte';
  import { SvelteMap } from 'svelte/reactivity';
  import type { PageData } from './$types';
 
@@ -26,6 +29,14 @@
  const row = $derived(schema.rows.find((r) => r.id === selectedId) ?? schema.rows[0] ?? null);
  // A single-row feature's row is keyed by the server and created on the first save.
  const rowId = $derived(row?.id ?? (schema.multiRow ? null : data.guildId));
+
+ // Entry labels and notes come from Service and can name a role, channel or member as a mention.
+ setContext<MentionNames>(mentionNames, {
+  channel: (id) => data.channels.find((c) => c.id === id)?.name ?? 'deleted-channel',
+  role: (id) => data.roles.find((r) => r.id === id) ?? { name: 'deleted-role' },
+  user: (id) => id,
+  setting: () => null
+ });
 
  const saving = new SvelteMap<string, boolean>();
  const errors = new SvelteMap<string, string>();
@@ -163,23 +174,23 @@
         class="px-3.5 py-1.5 rounded-[0.35rem_1rem_0.35rem_1rem] border border-line text-sm text-paper-dim hover:bg-plate-3 hover:text-paper aria-[selected=true]:bg-plate-3 aria-[selected=true]:text-paper aria-[selected=true]:border-line-strong focus-ring"
         onclick={() => select(r.id)}
        >
-        {r.label}
+        <ChatText text={r.label} plain />
        </button>
       {/each}
      </div>
      <Button variant="secondary" size="sm" loading={busy && !confirming} disabled={busy} onclick={addEntry}>Add</Button>
     </div>
     {#if row?.subtitle || row?.summary}
-     <p class="mt-3 text-sm text-paper-dim">{row.subtitle ?? row.summary}</p>
+     <p class="mt-3 text-sm text-paper-dim"><ChatText text={row.subtitle ?? row.summary ?? ''} plain /></p>
     {/if}
     {#if row}
      <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
       {#if confirming === row.id}
-       <span class="text-paper">Delete {row.label}?</span>
+       <span class="text-paper">Delete <ChatText text={row.label} plain />?</span>
        <Button variant="danger" size="sm" loading={busy} disabled={busy} onclick={() => deleteEntry(row.id)}>Delete</Button>
        <Button variant="ghost" size="sm" disabled={busy} onclick={() => (confirming = null)}>Cancel</Button>
       {:else}
-       <Button variant="ghost" size="sm" disabled={busy} onclick={() => (confirming = row.id)}>Delete entry</Button>
+       <Button variant="danger" outlined size="sm" disabled={busy} onclick={() => (confirming = row.id)}>Delete entry</Button>
       {/if}
      </div>
     {/if}
@@ -230,7 +241,7 @@
         {group.actions.map((a) => a.label).join(', ')}: available with <span class="chip">/settings</span> in Discord.
        </p>
       {/if}
-      {#if row?.footers[group.id]}<p class="mt-2 text-sm text-paper-dim">{row.footers[group.id]}</p>{/if}
+      {#if row?.footers[group.id]}<p class="mt-2 text-sm text-paper-dim"><ChatText text={row.footers[group.id]} plain /></p>{/if}
      {/if}
     </section>
    {/each}

@@ -27,10 +27,13 @@
  let activeIndex = $state(0);
  let listboxElement: HTMLDivElement | null = $state(null);
 
+ // Narrows by what an option shows: a role's or channel's name, a string's label (the part
+ // after "|||" when it carries a value). Members are searched by the server, so they pass.
+ const shown = (o: TOption) =>
+  typeof o === 'string' ? (o.split('|||')[1] ?? o) : 'name' in o ? (o.name ?? '') : null;
  const filter = (o: TOption) => {
-  if (typeof o === 'string') return o.toLowerCase().includes(selectSearch.toLowerCase());
-
-  return true;
+  const text = shown(o);
+  return text === null || text.toLowerCase().includes(selectSearch.trim().toLowerCase());
  };
 
  const filteredOptions = $derived(
@@ -73,6 +76,12 @@
    listboxElement?.focus();
   }
  });
+
+ // A narrowed list starts at its first hit again.
+ $effect(() => {
+  void selectSearch;
+  activeIndex = 0;
+ });
 </script>
 
 {#if expanded}
@@ -86,6 +95,9 @@
   aria-activedescendant={`option-${activeIndex}`}
   transition:fly={{ y: 4, duration: 180 }}
  >
+  {#if selectSearch.trim() && !options.some(filter)}
+   <p class="px-3 py-2 text-sm text-paper-faint">No match.</p>
+  {/if}
   {#each filteredOptions as opt, i (i)}
    <Option
     {i}

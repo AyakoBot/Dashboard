@@ -222,6 +222,7 @@
     maxOpts={many ? encoded.length : 1}
     minOpts={0}
     required={false}
+    searchable
     onupdate={(picked) => pick(decode(picked))}
    />
   {:else if kind === 'member'}

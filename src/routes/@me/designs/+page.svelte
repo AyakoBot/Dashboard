@@ -46,6 +46,14 @@
  let liveMessage = $state('');
  let selectSingle = $state<unknown[]>([]);
  let selectMulti = $state<unknown[]>([]);
+ // Typing narrows a searchable list by name.
+ const specimenRoles = [
+  { id: '100000000000000001', name: 'Kuro Neko', color: 0xe67e22 },
+  { id: '100000000000000002', name: 'Moderator', color: 0x2ecc71 },
+  { id: '100000000000000003', name: 'Shiro', color: 0 },
+  { id: '100000000000000004', name: 'kuroi kaze', color: 0x3498db }
+ ] as never[];
+ let selectRoles = $state<never[]>([]);
  let progressDemo = $state(64);
  let motionKey = $state(0);
 
@@ -621,6 +629,20 @@
        maxOpts={5}
        minOpts={0}
        bind:selectedOptions={selectMulti}
+      />
+     </div>
+     <div>
+      <h4 class="section-label mb-2">Searchable roles</h4>
+      <Select
+       type="Role"
+       id="dc-select-roles"
+       label="Pick roles"
+       options={specimenRoles}
+       maxOpts={25}
+       minOpts={0}
+       required={false}
+       searchable
+       bind:selectedOptions={selectRoles}
       />
      </div>
     </div>
