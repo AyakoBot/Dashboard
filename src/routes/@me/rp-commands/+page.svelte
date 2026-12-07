@@ -125,8 +125,7 @@
    <p class="font-mono text-xs uppercase tracking-wide text-accent">Personal · RP Commands</p>
    <h1 class="mt-2 font-display text-2xl font-700 tracking-tight text-paper">RP command blocks</h1>
    <p class="text-paper-dim mt-2 max-w-prose">
-    A block works both ways: a blocked command can neither be used on you nor by you on the other
-    person.
+    A blocked command can be used neither on you nor by you on the other person.
    </p>
   </header>
 

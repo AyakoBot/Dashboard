@@ -137,7 +137,7 @@
     <div>
      <h1 class="font-display text-2xl font-700 tracking-tight text-paper">Reminders</h1>
      <p class="text-paper-dim mt-2 max-w-prose">
-      Schedule a note and Ayako will deliver it straight to your DMs right on time.
+      Ayako sends each reminder to your DMs at its time.
      </p>
     </div>
     <!-- One primary per region: while the list is empty, the EmptyState carries the CTA -->
@@ -249,30 +249,12 @@
    {/if}
   </section>
 
-  <section class="border-t border-line pt-6">
-   <h2 class="text-lg font-600 text-paper">Helpful hints</h2>
-   <ul class="mt-3 space-y-2 text-sm text-paper-dim">
-    <li class="flex items-start gap-3">
-     <span class="i-tabler-calendar-event mt-0.5 shrink-0 text-info" aria-hidden="true"></span>
-     <span>Group reminders by day to scan what is coming up at a glance.</span>
-    </li>
-    <li class="flex items-start gap-3">
-     <span class="i-tabler-check mt-0.5 shrink-0 text-success" aria-hidden="true"></span>
-     <span>Use filters to focus on upcoming notifications when triaging.</span>
-    </li>
-    <li class="flex items-start gap-3">
-     <span class="i-tabler-alert-triangle mt-0.5 shrink-0 text-warning" aria-hidden="true"></span>
-     <span>Remember: deleting a reminder removes it permanently.</span>
-    </li>
-   </ul>
-  </section>
  </div>
 </div>
 
 {#if open}
  <Modal
   author="Create New Reminder"
-  description="Set a reminder and Ayako will notify you at the specified time"
   close={() => (open = false)}
  >
   <form

@@ -59,7 +59,7 @@
      > permission.
     </p>
     <p class="mt-2 text-xs text-paper-faint max-w-prose">
-     Ask a server administrator to grant you this permission if you need access.
+     A server administrator can grant it.
     </p>
    </div>
   {/if}

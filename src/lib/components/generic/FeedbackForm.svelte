@@ -209,10 +209,7 @@
      </button>
     </form>
 
-    <!-- Footer -->
-    <div class="border-t border-line bg-plate-2 px-4 py-2 text-center">
-     <p class="text-xs text-paper-faint">Your feedback helps us improve</p>
-    </div>
+    
    </div>
   {/if}
  </div>

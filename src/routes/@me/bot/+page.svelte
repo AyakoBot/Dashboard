@@ -101,15 +101,14 @@
    <p class="font-mono text-xs uppercase tracking-wide text-accent">Personal · Bot Settings</p>
    <h1 class="font-display text-2xl font-700 tracking-tight text-paper mt-1">API Access</h1>
    <p class="text-paper-dim mt-2 max-w-prose">
-    Manage your personal API token, review integration guidelines, and explore developer
-    resources.
+    Your personal API token and the documentation for using it.
    </p>
   </header>
 
-  <Card title="Personal Access Token" description="Generate and manage your secret API token">
+  <Card title="Personal Access Token">
     <div class="space-y-5">
      <p class="text-sm text-paper-dim max-w-prose">
-      Tokens are single-view. Copy and store yours in a secure vault after generating it.
+      A token is shown once, when it is generated.
      </p>
 
      <div class="flex flex-wrap items-center gap-3">
@@ -151,7 +150,7 @@
        </div>
       </button>
       <p class="text-xs text-paper-faint">
-       {copied ? 'Copied to clipboard.' : 'This button copies the token instantly.'}
+       {copied ? 'Copied.' : ''}
       </p>
       {#if feedback}
        <p class="text-xs text-warning">{feedback}</p>
@@ -175,7 +174,6 @@
 
   <section class="border-t border-line pt-6">
    <h2 class="text-lg font-600 text-paper">Integration Checklist</h2>
-   <p class="text-sm text-paper-dim mt-1">Keep your implementation aligned with best practices</p>
    <ul class="mt-4 space-y-3">
     {#each integrationSteps as step (step)}
      <li class="flex items-start gap-3 text-sm text-paper-dim">
@@ -188,7 +186,6 @@
 
   <section class="border-t border-line pt-6">
    <h2 class="text-lg font-600 text-paper">Developer Resources</h2>
-   <p class="text-sm text-paper-dim mt-1">Helpful destinations for integration success</p>
    <ul class="mt-2 divide-y divide-line">
     {#each resourceLinks as resource (resource.label)}
      <li class="flex items-center gap-4 py-4">

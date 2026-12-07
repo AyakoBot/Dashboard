@@ -88,8 +88,7 @@
     {data.user ? `${greeting}, ${data.user.username}` : greeting}
    </h1>
    <p class="text-paper-dim mt-2 max-w-prose">
-    Your personal dashboard. Reminders, short links, role-play commands, and API access in one
-    place.
+    Your reminders, short links, role-play commands and API access.
    </p>
   </header>
 

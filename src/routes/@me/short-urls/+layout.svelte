@@ -23,13 +23,12 @@
    <p class="font-mono text-xs uppercase tracking-wide text-accent">PERSONAL · SHORT URLS</p>
    <h1 class="font-display text-2xl font-700 tracking-tight text-paper mt-1">Short URLs</h1>
    <p class="text-paper-dim mt-2 max-w-prose">
-    Manage your personal short URLs, review their usage, and inspect visit history without leaving
-    the dashboard.
+    Your short links and their visits.
    </p>
   </header>
 
   <section class="grid items-start gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-   <Card title="Your Short Links" description="Copy-ready links with quick access to analytics">
+   <Card title="Your Short Links">
     <div class="space-y-5">
      <div class="flex flex-wrap gap-x-6 gap-y-2" aria-label="Short URL summary">
       <p class="flex items-baseline gap-2 text-sm">
@@ -77,10 +76,7 @@
      {@render children()}
     {:else}
      <div class="space-y-3 text-sm text-paper-dim">
-      <p>Select a short link to view recent visits, timestamps, and relative usage.</p>
-      <p class="text-paper-faint">
-       Pro tip: keep these analytics open while sharing your link to spot new hits in real time.
-      </p>
+      <p>Select a short link to see its visits.</p>
      </div>
     {/if}
    </Card>

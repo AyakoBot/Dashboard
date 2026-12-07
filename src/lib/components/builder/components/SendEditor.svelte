@@ -184,8 +184,7 @@
      {/if}
      {#if direct && isInteractive(tree)}
       <p class="mt-2 text-sm text-warning max-w-prose">
-       Discord refuses select menus and buttons with a custom ID from a webhook that no app owns, which is every
-       webhook made by hand. A webhook that an app created may send them. Link buttons go through either way.
+       Discord takes select menus and buttons with a custom ID only from a webhook that an app created. Link buttons always go through.
       </p>
      {/if}
     </div>

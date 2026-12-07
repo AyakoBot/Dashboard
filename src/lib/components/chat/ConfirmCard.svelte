@@ -29,10 +29,10 @@
   {:else if item.state === 'dismissed'}
    <span class="label-sheet">{item.stamp ?? 'Dismissed'}</span>
   {:else if item.state === 'failed'}
-   <span class="label-sheet">Not saved</span>
+   <span class="label-sheet">Failed</span>
   {:else if item.state === 'unsure'}
    <span class="label-sheet">Unclear</span>
-  {:else if item.state === 'pending'}
+  {:else if item.state === 'pending' && item.rows.some((r) => r.from)}
    <span class="label-sheet">Will change</span>
   {/if}
  </header>
@@ -43,9 +43,11 @@
     {#each item.rows as row (row.label)}
      <dt class="label-sheet leading-8">{row.label}</dt>
      <dd>
-      <span class="line-through text-quill-soft">{row.from}</span>
-      <span class="font-mono text-[0.6875rem] text-quill-soft mx-1.5" aria-hidden="true">to</span>
-      <span class="sr-only">changes to</span>
+      {#if row.from}
+       <span class="line-through text-quill-soft">{row.from}</span>
+       <span class="font-mono text-[0.6875rem] text-quill-soft mx-1.5" aria-hidden="true">to</span>
+       <span class="sr-only">changes to</span>
+      {/if}
       <span>{row.to}</span>
      </dd>
     {/each}

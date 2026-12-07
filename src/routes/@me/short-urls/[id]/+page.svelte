@@ -59,7 +59,7 @@
     {/each}
    </ol>
   {:else}
-   <p class="text-sm text-paper-dim">No visits recorded yet. Share your link and check back soon.</p>
+   <p class="text-sm text-paper-dim">No visits recorded yet.</p>
   {/if}
  {:catch error}
   <p class="flex items-center gap-2 text-sm text-danger">

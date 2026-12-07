@@ -269,8 +269,7 @@
      <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
       {#if confirming === row.id}
        <span class="text-paper">
-        Delete {row.label}? Features use a design by its name, so every feature that uses this one
-        loses it.
+        Delete {row.label}? Every feature that uses it loses it.
        </span>
        <Button
         variant="danger"

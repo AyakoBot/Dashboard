@@ -181,8 +181,7 @@
    <div class="panel p-4 mb-6">
     <p class="text-paper">This design could not be loaded. {loadMessage ?? ''}</p>
     <p class="mt-1 text-sm text-paper-dim max-w-prose">
-     Saving is off until it loads, so nothing stored gets overwritten. You can build a message here and copy its
-     JSON. The component builder in Discord imports it:
+     Saving is off until it loads. A message built here can still be copied as JSON and imported in Discord with
      <span class="chip">/component-builder create</span>.
     </p>
     <div class="mt-3">

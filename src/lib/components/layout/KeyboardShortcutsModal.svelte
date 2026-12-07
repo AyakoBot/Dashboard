@@ -74,7 +74,6 @@
       <span class="i-tabler-keyboard text-accent" aria-hidden="true"></span>
       Keyboard Shortcuts
      </h2>
-     <p class="text-sm text-paper-dim mt-1">Navigate faster with these keyboard combinations</p>
     </div>
     <button onclick={onClose} class="btn-ghost p-2" aria-label="Close">
      <span class="i-tabler-x text-xl" aria-hidden="true"></span>

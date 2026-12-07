@@ -219,7 +219,7 @@
 
  <header class="flex items-baseline justify-between gap-3 px-6 pt-4.5 pb-2.5">
   <span class="label-sheet truncate">Setup chat · {title}</span>
-  {#if connected}<span class="label-sheet shrink-0">Kept 7 days</span>{/if}
+  {#if connected}<span class="label-sheet shrink-0">Kept 1 day</span>{/if}
  </header>
 
  {#if connected && agreed === false}<ChatPrivacy onagree={agree} />{/if}
