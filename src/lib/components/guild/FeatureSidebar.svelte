@@ -7,10 +7,12 @@
   * into place when it is set by hand.
   * Recents lists the features last viewed and, under a hairline, last edited in this browser.
   */
+ import { goto } from '$app/navigation';
  import { page } from '$app/state';
  import { untrack } from 'svelte';
  import type { GETGuildPlugins } from '$lib/scripts/index.js';
  import StemNav, { type StemGroup } from '$lib/components/layout/StemNav.svelte';
+ import { refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
  import { noteViewed, recents } from '$lib/stores/recentFeatures.svelte.js';
  import { isFavoriteServer, toggleFavoriteServer } from '$lib/utils/serverFavorites.js';
  import { groupPlugins, pluginState } from '$lib/utils/settingsNav.js';
@@ -24,6 +26,12 @@
 
  let query = $state('');
  let input = $state<HTMLInputElement>();
+ let retrying = $state(false);
+ const retry = async () => {
+  retrying = true;
+  await refreshPlugins(guild.id);
+  retrying = false;
+ };
 
  // Favorites live in localStorage, so the star is read in the browser, per server.
  let favorite = $state(false);
@@ -75,18 +83,27 @@
    ])
   )
  );
- const pick = (list: string[] | undefined, count: number) =>
+ const pick = (list: string[] | undefined, count: number, skip: (href: string) => boolean = () => false) =>
   (list ?? [])
    .filter((s) => titles.has(s))
-   .slice(0, count)
-   .map((s) => ({ href: `${baseURL}/${s}`, label: titles.get(s)! }));
- const viewed = $derived(pick(recents.byGuild[guild.id]?.viewed, 3));
+   .map((s) => ({ href: `${baseURL}/${s}`, label: titles.get(s)! }))
+   .filter((item) => !skip(item.href))
+   .slice(0, count);
  const edited = $derived(pick(recents.byGuild[guild.id]?.edited, 2));
+ // Viewed leaves out the open page and what Edited already lists.
+ const viewed = $derived(
+  pick(
+   recents.byGuild[guild.id]?.viewed,
+   3,
+   (href) => href === page.url.pathname || edited.some((e) => e.href === href)
+  )
+ );
 
  const onKey = (e: KeyboardEvent) => {
   const t = e.target as HTMLElement | null;
   const typing = t?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t?.tagName ?? '');
-  if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+  // A hidden filter (another view below lg) leaves the key alone.
+  if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && input?.offsetParent) {
    e.preventDefault();
    input?.focus();
   }
@@ -131,19 +148,29 @@
     bind:value={query}
     type="search"
     placeholder="Search features"
-    class="input-base pr-14 text-[0.95rem]"
+    enterkeyhint="go"
+    class="filter-field input-base pr-14 text-[0.95rem]"
+    onkeydown={(e) => {
+     const first = groups[0]?.items[0];
+     if (e.key !== 'Enter' || !query.trim() || !first) return;
+     e.preventDefault();
+     input?.blur();
+     void goto(first.href);
+    }}
    />
-   <span
-    class="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[0.6875rem] text-paper-faint pointer-events-none"
-    aria-hidden="true">/</span
-   >
+   {#if !query}
+    <span
+     class="slash absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[0.6875rem] text-paper-faint pointer-events-none"
+     aria-hidden="true">/</span
+    >
+   {/if}
   </span>
  </label>
 
  <a
   href={baseURL}
   aria-current={page.url.pathname === baseURL ? 'page' : undefined}
-  class="block py-1.5 px-2 rounded-[0.3rem_0.8rem_0.3rem_0.8rem] text-paper-dim transition-colors duration-200 hover:bg-plate-3 hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
+  class="flex items-center py-1.5 px-2 rounded-[0.3rem_0.8rem_0.3rem_0.8rem] text-paper-dim transition-colors duration-200 hover:bg-plate-3 hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
  >
   Overview
  </a>
@@ -180,6 +207,9 @@
 
  {#if plugins === null}
   <p class="mt-4 px-2 text-sm italic text-paper-faint">The feature list could not be loaded.</p>
+  <button type="button" class="btn-secondary mt-2 ml-2 px-3 py-1.5 text-sm" disabled={retrying} onclick={retry}>
+   Try again
+  </button>
  {:else if groups.length}
   <StemNav {groups} current={page.url.pathname} />
  {:else}
@@ -188,6 +218,15 @@
 </aside>
 
 <style>
+ /* 16 px keeps iOS from zooming into the field; no keyboard on touch, so no "/" hint. */
+ @media (pointer: coarse) {
+  .filter-field {
+   font-size: 16px;
+  }
+  .slash {
+   display: none;
+  }
+ }
  .settle {
   animation: star-settle 300ms var(--ease-organic);
  }

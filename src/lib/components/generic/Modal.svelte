@@ -1,6 +1,8 @@
 <script lang="ts">
  import { type Snippet } from 'svelte';
  import { onMount } from 'svelte';
+ import { pushState } from '$app/navigation';
+ import { page } from '$app/state';
  import clsx from 'clsx';
 
  interface ModalProps {
@@ -34,21 +36,36 @@
  }: ModalProps = $props();
 
  let isVisible = $state(false);
+ let rootElement = $state<HTMLDivElement>();
  let modalElement = $state<HTMLDivElement>();
  let previousFocus = $state<HTMLElement | null>(null);
 
- let touchStartY = $state(0);
- let touchEndY = $state(0);
+ // Back closes the modal: it owns a shallow history entry while open.
+ const historyId = Date.now();
+ const ownsEntry = () => (page.state as { modal?: number }).modal === historyId;
+ let pushed = $state(false);
+ $effect(() => {
+  if (pushed && !ownsEntry()) close();
+ });
 
+ let touchStartY = 0;
+ let swipeCloses = false;
+
+ // Swipe down closes only from the grab handle or when nothing under the finger is scrolled,
+ // so swiping back up through a scrolled sheet scrolls instead of discarding it.
  const handleTouchStart = (e: TouchEvent) => {
   touchStartY = e.touches[0].clientY;
+  const target = e.target as HTMLElement;
+  swipeCloses = !!target.closest('[data-grab-handle]');
+  if (swipeCloses) return;
+  swipeCloses = true;
+  for (let el: HTMLElement | null = target; el && el !== modalElement?.parentElement; el = el.parentElement) {
+   if (el.scrollTop > 0) swipeCloses = false;
+  }
  };
 
  const handleTouchEnd = (e: TouchEvent) => {
-  touchEndY = e.changedTouches[0].clientY;
-  if (touchEndY - touchStartY > 50) {
-   close();
-  }
+  if (swipeCloses && e.changedTouches[0].clientY - touchStartY > 50) close();
  };
 
  const handleEscape = (e: KeyboardEvent) => {
@@ -62,8 +79,20 @@
  onMount(() => {
   previousFocus = document.activeElement as HTMLElement;
 
-  const mainContent = document.querySelectorAll('body > *:not([data-modal-root])');
-  mainContent.forEach((el) => el.setAttribute('aria-hidden', 'true'));
+  // Hide everything outside the dialog: the siblings of each ancestor up to <body>.
+  const hidden: Element[] = [];
+  for (let el: HTMLElement | null | undefined = rootElement; el && el !== document.body; el = el.parentElement) {
+   for (const sibling of Array.from(el.parentElement?.children ?? [])) {
+    if (sibling !== el && !sibling.hasAttribute('aria-hidden') && !sibling.hasAttribute('inert')) {
+     sibling.setAttribute('aria-hidden', 'true');
+     sibling.setAttribute('inert', '');
+     hidden.push(sibling);
+    }
+   }
+  }
+
+  pushState('', { ...page.state, modal: historyId });
+  pushed = true;
 
   requestAnimationFrame(() => {
    isVisible = true;
@@ -108,7 +137,12 @@
   return () => {
    document.removeEventListener('keydown', handleEscape);
    document.body.style.overflow = '';
-   mainContent.forEach((el) => el.removeAttribute('aria-hidden'));
+   hidden.forEach((el) => {
+    el.removeAttribute('aria-hidden');
+    el.removeAttribute('inert');
+   });
+   // Closed by a button or Escape: drop the entry the modal pushed.
+   if (ownsEntry()) history.back();
    if (previousFocus) {
     previousFocus.focus();
    }
@@ -119,6 +153,7 @@
 
 <!-- svelte-scoped UnoCSS: class literals must stay inline in the attribute expression -->
 <div
+ bind:this={rootElement}
  class={clsx(
   'fixed inset-0 z-[9999] flex items-end md:items-center justify-center md:p-4',
   'bg-plate-0/60',
@@ -155,7 +190,9 @@
   aria-describedby={description ? 'modal-description' : undefined}
   aria-live="polite"
  >
-  <div class="md:hidden w-10 h-1 rounded-full bg-plate-4 mx-auto mt-3 mb-2" aria-hidden="true"></div>
+  <div data-grab-handle class="md:hidden pt-3 pb-2" aria-hidden="true">
+   <div class="w-10 h-1 rounded-full bg-plate-4 mx-auto"></div>
+  </div>
   {#if showClose}
    <button
     aria-label="Close modal"

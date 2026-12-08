@@ -2,17 +2,18 @@
  import '$lib/scripts/index.js';
  import './main.css';
 
- import { goto } from '$app/navigation';
+ import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
  import { navigating, page } from '$app/state';
  import Login from '$lib/components/generic/Login.svelte';
  import Modal from '$lib/components/generic/Modal.svelte';
  import KeyboardShortcutsModal from '$lib/components/layout/KeyboardShortcutsModal.svelte';
- import NotificationToast from '$lib/components/layout/NotificationToast.svelte';
+ import NotificationToast, { addNotification } from '$lib/components/layout/NotificationToast.svelte';
  import ServerRail from '$lib/components/layout/ServerRail.svelte';
  import { ui } from '$lib/stores/ui.svelte.js';
  import { handleKeyboardShortcut, shortcuts } from '$lib/utils/keyboardShortcuts.js';
  import { onMount, type Snippet } from 'svelte';
  import { fade } from 'svelte/transition';
+ import { prefersReducedMotion } from 'svelte/motion';
  import type { LayoutData } from './$types';
 
  const { data, children }: { data: LayoutData; children: Snippet } = $props();
@@ -24,6 +25,36 @@
  // withholds the new SameSite=Strict cookies; a same-site reload sends them.
  onMount(() => {
   if (page.url.searchParams.has('reload')) location.replace('/');
+ });
+
+ // <main> scrolls, not the window, so SvelteKit's scroll handling misses it: a new page opens at
+ // the top, Back and Forward return to the offset the page was left at.
+ let mainElement = $state<HTMLElement>();
+ const offsets = new Map<string, number>();
+
+ // Offline, the page data cannot load and the browser would show its own error page instead.
+ // The tap's preload has already tried the page's code and failed, and the browser keeps that
+ // failure for the life of the document, so the first navigation once online loads afresh.
+ let offlineCancelled = false;
+ beforeNavigate(({ cancel, willUnload, from, to, type }) => {
+  if (!willUnload && !navigator.onLine) {
+   cancel();
+   offlineCancelled = true;
+   addNotification({ type: 'warning', title: 'You are offline', message: 'Reconnect to open this page.' });
+   return;
+  }
+  if (offlineCancelled && to && (type === 'link' || type === 'goto')) {
+   offlineCancelled = false;
+   cancel();
+   location.assign(to.url.href);
+   return;
+  }
+  if (from && mainElement) offsets.set(from.url.href, mainElement.scrollTop);
+ });
+
+ afterNavigate(({ from, to, type }) => {
+  if (!mainElement || !to || from?.url.pathname === to.url.pathname) return;
+  mainElement.scrollTop = type === 'popstate' ? (offsets.get(to.url.href) ?? 0) : 0;
  });
 
  const globalShortcuts = {
@@ -89,8 +120,8 @@
   class="fixed top-0 left-0 right-0 h-0.5 z-50 overflow-hidden pointer-events-none"
   role="progressbar"
   aria-label="Loading page"
-  in:fade={{ duration: 120, delay: 250 }}
-  out:fade={{ duration: 120 }}
+  in:fade={{ duration: prefersReducedMotion.current ? 0 : 120, delay: 250 }}
+  out:fade={{ duration: prefersReducedMotion.current ? 0 : 120 }}
  >
   <div class="nav-line h-full bg-accent"></div>
  </div>
@@ -101,6 +132,7 @@
   <ServerRail {data} />
  {/if}
  <main
+  bind:this={mainElement}
   id="main-content"
   class="flex-1 min-w-0 min-h-0 relative overflow-y-auto overflow-x-hidden"
   aria-label="Main content"

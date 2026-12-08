@@ -8,12 +8,15 @@
 
  const {
   item,
+  busy = false,
   onconfirm,
   ondismiss,
   onrevert,
   onreview
  }: {
   item: ChatItem;
+  /** A chat request is running; a card's decision buttons wait for it. */
+  busy?: boolean;
   onconfirm?: (id: string) => void;
   ondismiss?: (id: string) => void;
   onrevert?: (id: string) => void;
@@ -58,6 +61,7 @@
 {:else if item.kind === 'confirm'}
  <ConfirmCard
   {item}
+  {busy}
   onconfirm={() => onconfirm?.(item.id)}
   ondismiss={() => ondismiss?.(item.id)}
   onrevert={onrevert ? () => onrevert(item.id) : undefined}

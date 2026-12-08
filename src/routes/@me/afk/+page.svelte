@@ -38,7 +38,7 @@
         </div>
        {/if}
        <div class="min-w-0">
-        <p class="truncate text-sm font-500 text-paper">{g?.name ?? row.guildId}</p>
+        <p class="break-words lg:truncate text-sm font-500 text-paper">{g?.name ?? row.guildId}</p>
         <p class="break-words text-xs text-paper-faint">{row.reason ?? 'No reason given'}</p>
        </div>
       </div>

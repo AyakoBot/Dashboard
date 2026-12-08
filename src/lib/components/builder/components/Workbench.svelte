@@ -193,19 +193,22 @@
  {/if}
 
  <!-- Stays in view while the editor scrolls, so the outcome of an action is always visible. -->
- <div class="cb-bar panel mt-8 px-4 py-3">
+ <div class="cb-bar panel mt-8 px-4 py-3" class:cb-loose={!actions}>
   <div aria-live="polite">
    {@render notes?.()}
    {#if jsonNote}
     <p class={clsx('mb-1.5 text-sm', jsonNote.ok ? 'text-paper-dim' : 'text-danger')}>{jsonNote.text}</p>
    {/if}
   </div>
-  <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-   <p class="mr-auto text-sm text-paper-dim" role="status">{@render status?.()}</p>
-   <Button variant="ghost" size="sm" disabled={!tree.length} onclick={copy}>Copy JSON</Button>
+  <div class="cb-row flex flex-wrap items-center gap-x-3 gap-y-2">
+   <p class="cb-status text-sm text-paper-dim" role="status">{@render status?.()}</p>
+   <Button variant="ghost" size="sm" ariaLabel="Copy JSON" disabled={!tree.length} onclick={copy}>
+    <span>Copy<span class="cb-json">&nbsp;JSON</span></span>
+   </Button>
    <Button
     variant="ghost"
     size="sm"
+    ariaLabel="Paste JSON"
     ariaExpanded={jsonOpen}
     onclick={() => {
      jsonNote = null;
@@ -213,9 +216,9 @@
      else void openJson();
     }}
    >
-    Paste JSON
+    <span>Paste<span class="cb-json">&nbsp;JSON</span></span>
    </Button>
-   {@render actions?.()}
+   <span class="cb-actions">{@render actions?.()}</span>
   </div>
  </div>
 </div>
@@ -253,5 +256,44 @@
   position: sticky;
   bottom: 0.75rem;
   z-index: 2;
+ }
+ .cb-status {
+  margin-right: auto;
+ }
+ .cb-actions {
+  display: contents;
+ }
+ /* Below lg: the editor comes first, the status gets a line of its own above one row of buttons
+    with Save on the right, and focused fields stop clear of the bar. A bar without an action of
+    its own does not follow the scroll. */
+ @media (max-width: 1023.98px) {
+  .cb-side {
+   order: 2;
+  }
+  .cb-editor :global(:is(input, textarea, select)) {
+   scroll-margin-bottom: 6rem;
+  }
+  .cb-row {
+   row-gap: 0;
+  }
+  .cb-status {
+   flex-basis: 100%;
+   margin-right: 0;
+  }
+  .cb-status:not(:empty) {
+   margin-bottom: 0.5rem;
+  }
+  .cb-actions {
+   display: flex;
+   margin-left: auto;
+  }
+  .cb-loose {
+   position: static;
+  }
+ }
+ @container (max-width: 20rem) {
+  .cb-json {
+   display: none;
+  }
  }
 </style>

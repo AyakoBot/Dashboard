@@ -55,9 +55,10 @@
     </label>
    {/if}
    {#if description}
-    <div class="text-sm text-paper-dim mt-1 markdown-content">
+    <!-- A label as well, so tapping the description toggles the switch. -->
+    <label for={name} class="block text-sm text-paper-dim mt-1 markdown-content">
      {@html renderMarkdown(description)}
-    </div>
+    </label>
    {/if}
   </div>
  {/if}
@@ -112,5 +113,17 @@
   -webkit-tap-highlight-color: transparent;
   min-height: unset !important;
   min-width: unset !important;
+ }
+ /* ...and takes taps on a finger-sized area around it instead. */
+ @media (pointer: coarse) {
+  button::before {
+   content: '';
+   position: absolute;
+   top: 50%;
+   left: 50%;
+   width: max(100%, 44px);
+   height: 44px;
+   transform: translate(-50%, -50%);
+  }
  }
 </style>

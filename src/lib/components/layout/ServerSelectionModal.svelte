@@ -5,6 +5,7 @@
  import clsx from 'clsx';
  import { flip } from 'svelte/animate';
  import { SvelteSet } from 'svelte/reactivity';
+ import { untrack } from 'svelte';
  import { fade, fly } from 'svelte/transition';
 
  interface Server {
@@ -35,8 +36,15 @@
  /* Bound via bind:this — a class selector would miss the UnoCSS
     svelte-scoped hashed class name at runtime. */
  let scrollContainerEl = $state<HTMLDivElement | null>(null);
+ let dialogEl = $state<HTMLDivElement | null>(null);
+ let searchEl = $state<HTMLInputElement | null>(null);
  const favoriteServerIds = new SvelteSet<string>();
-
+ // Favorites as they were on open: the list sorts by these, so a star does not move its row.
+ let pinnedIds = $state(new Set<string>());
+ // The row highlight follows the arrow keys; on touch it waits for the first one.
+ let keyed = $state(false);
+ const media = (q: string) => typeof window !== 'undefined' && window.matchMedia(q).matches;
+ const motion = media('(prefers-reduced-motion: reduce)') ? 0 : 180;
 
  const categorizedServers = $derived.by(() => {
   return servers.map((server) => ({
@@ -52,7 +60,8 @@
  const filteredServers = $derived.by(() => {
   let filtered = categorizedServers.map((s) => ({
    ...s,
-   isFavorite: favoriteServerIds.has(s.id)
+   isFavorite: favoriteServerIds.has(s.id),
+   pinned: pinnedIds.has(s.id)
   }));
 
   if (searchQuery) {
@@ -63,8 +72,8 @@
   filtered = filtered.filter((s) => s.category === selectedCategory);
 
   filtered = [...filtered].sort((a, b) => {
-   if (a.isFavorite && !b.isFavorite) return -1;
-   if (!a.isFavorite && b.isFavorite) return 1;
+   if (a.pinned && !b.pinned) return -1;
+   if (!a.pinned && b.pinned) return 1;
    return a.name.localeCompare(b.name);
   });
 
@@ -72,16 +81,25 @@
  });
 
  const serverGroups = $derived.by(() => {
-  const groups: Record<string, Server[]> = {};
+  const groups: Record<string, typeof filteredServers> = {};
 
   filteredServers.forEach((server) => {
-   const key = server.isFavorite ? 'Favorites' : server.name[0].toUpperCase();
+   const first = [...server.name][0] ?? '';
+   const key = server.pinned ? 'Favorites' : /\p{L}/u.test(first) ? first.toUpperCase() : '#';
 
    if (!groups[key]) groups[key] = [];
    groups[key].push(server);
   });
 
   return groups;
+ });
+
+ // Names held by more than one server: those rows also show the ID.
+ const sharedNames = $derived.by(() => {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const s of servers) (seen.has(s.name) ? shared : seen).add(s.name);
+  return shared;
  });
 
  const stats = $derived.by(() => ({
@@ -167,13 +185,16 @@
     if (isSearchFocused) {
      searchInput.blur();
      selectedIndex = 0;
-    } else {
+    } else if (keyed) {
      selectedIndex = Math.min(selectedIndex + 1, serverList.length - 1);
     }
+    // On touch the highlight starts hidden: the first arrow shows the row it is on.
+    keyed = true;
     scrollToSelectedServer();
     break;
    case 'ArrowUp':
     e.preventDefault();
+    keyed = true;
     e.stopPropagation();
     if (isSearchFocused) {
      searchInput.blur();
@@ -193,12 +214,25 @@
    case 'Escape':
     e.preventDefault();
     e.stopPropagation();
-    if (isSearchFocused) {
-     searchInput.blur();
-    } else {
-     onClose();
+    onClose();
+    break;
+   case 'Tab': {
+    // Keep focus inside the dialog.
+    const focusables = Array.from(
+     dialogEl?.querySelectorAll<HTMLElement>('button, input, [href], [tabindex="0"]') ?? []
+    ).filter((el) => el.checkVisibility());
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (!first || !last) break;
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === dialogEl)) {
+     e.preventDefault();
+     last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+     e.preventDefault();
+     first.focus();
     }
     break;
+   }
   }
  };
 
@@ -209,7 +243,6 @@
   }
   trackServerVisit(server.id, server.name, server.icon || null);
   onSelect(server);
-  onClose();
   searchQuery = '';
   selectedIndex = 0;
  };
@@ -232,24 +265,34 @@
 
  $effect(() => {
   if (!isOpen) return;
+  const opener = document.activeElement as HTMLElement | null;
+  const coarse = media('(pointer: coarse)');
 
-  // Reload favorites from localStorage on every open
-  const stored = getFavoriteServers();
-  favoriteServerIds.clear();
-  stored.forEach((id) => favoriteServerIds.add(id));
+  untrack(() => {
+   // Reload favorites from localStorage on every open
+   const stored = getFavoriteServers();
+   favoriteServerIds.clear();
+   stored.forEach((id) => favoriteServerIds.add(id));
+   pinnedIds = new Set(stored);
 
-  // Reset selected index, search, and scroll position when modal opens
-  selectedIndex = 0;
-  searchQuery = '';
+   // Reset selection, filters and scroll position when the modal opens
+   selectedIndex = 0;
+   keyed = !coarse;
+   searchQuery = '';
+   selectedCategory = 'Managed';
+  });
 
-  setTimeout(() => {
-   const searchInput = document.getElementById('server-search');
-   searchInput?.focus();
-
-   if (scrollContainerEl) {
-    scrollContainerEl.scrollTop = 0;
-   }
+  // On touch, focusing the search would raise the keyboard over the list.
+  const timer = setTimeout(() => {
+   (coarse ? dialogEl : searchEl)?.focus();
+   if (scrollContainerEl) scrollContainerEl.scrollTop = 0;
   }, 100);
+
+  // On close, focus goes back to whatever opened the picker.
+  return () => {
+   clearTimeout(timer);
+   if (opener?.isConnected) opener.focus();
+  };
  });
 
  // Reset selected index when filters change to prevent out-of-bounds selection
@@ -265,12 +308,13 @@
 {#snippet serverIdentity(server: Server)}
  <span class="relative flex-shrink-0">
   {#if server.icon}
-   <img src={server.icon} alt={server.name} class="w-9 h-9 rounded-full object-cover bg-plate-3" />
+   <img src={server.icon} alt="" class="w-9 h-9 rounded-full object-cover bg-plate-3" />
   {:else}
    <span
     class="w-9 h-9 rounded-full bg-plate-3 inline-flex items-center justify-center text-xs font-600 text-paper-dim"
+    aria-hidden="true"
    >
-    {server.name.slice(0, 2).toUpperCase()}
+    {[...server.name].slice(0, 2).join('').toUpperCase()}
    </span>
   {/if}
   {#if server.hasNotifications}
@@ -290,6 +334,9 @@
     <span class="i-tabler-shield-check text-sm text-info flex-shrink-0" aria-hidden="true"></span>
    {/if}
   </span>
+  {#if sharedNames.has(server.name)}
+   <span class="block font-mono text-xs text-paper-faint truncate">{server.id}</span>
+  {/if}
   {#if server.memberCount}
    <span class="flex items-center gap-1 text-xs text-paper-faint">
     <span class="i-tabler-users text-xs" aria-hidden="true"></span>
@@ -305,36 +352,37 @@
  <button
   class="fixed inset-0 bg-black/60 z-50"
   onclick={onClose}
-  transition:fade={{ duration: 180 }}
+  transition:fade={{ duration: motion }}
   aria-label="Close modal"
  ></button>
- <div class="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+ <div class="picker-wrap fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
   <div
-   class="bg-plate-1 border border-line rounded-lg shadow-overlay w-full max-w-2xl max-h-[85vh] flex flex-col pointer-events-auto overflow-hidden"
+   bind:this={dialogEl}
+   class="picker bg-plate-1 border border-line rounded-lg shadow-overlay w-full max-w-2xl flex flex-col pointer-events-auto overflow-hidden"
    onclick={(e) => e.stopPropagation()}
    onkeydown={handleKeyDown}
    role="dialog"
    aria-modal="true"
    aria-labelledby="server-modal-title"
    tabindex="-1"
-   transition:fly={{ y: 4, duration: 180 }}
+   transition:fly={{ y: 4, duration: motion }}
   >
-   <div class="p-5 border-b border-line">
-    <div class="flex items-start justify-between gap-4">
-     <div>
+   <div class="picker-head p-5 border-b border-line">
+    <div class="picker-title-row flex items-start justify-between gap-4">
+     <div class="picker-title">
       <h2 id="server-modal-title" class="text-lg font-600 text-paper">Select Server</h2>
-      <p class="font-mono text-xs text-paper-faint mt-1">
+      <p class="picker-touch-hide font-mono text-xs text-paper-faint mt-1">
        {stats.filtered} of {stats.total} servers •
        {stats.favorites} favorites •
        {stats.owned} owned •
        {stats.managed} managed
       </p>
      </div>
-     <button onclick={onClose} class="btn-ghost p-2" aria-label="Close">
+     <button onclick={onClose} class="picker-close btn-ghost p-2" aria-label="Close">
       <span class="i-tabler-x text-xl" aria-hidden="true"></span>
      </button>
     </div>
-    <div class="relative mt-4">
+    <div class="picker-search relative mt-4">
      <span
       class="i-tabler-search absolute left-3 top-1/2 -translate-y-1/2 text-paper-faint"
       aria-hidden="true"
@@ -342,13 +390,17 @@
      <input
       id="server-search"
       type="text"
+      bind:this={searchEl}
       bind:value={searchQuery}
       placeholder="Search servers..."
       class="input-base pl-10 pr-10"
      />
      {#if searchQuery}
       <button
-       onclick={() => (searchQuery = '')}
+       onclick={() => {
+        searchQuery = '';
+        searchEl?.focus();
+       }}
        class="btn-ghost absolute right-2 top-1/2 -translate-y-1/2 p-1"
        aria-label="Clear search"
       >
@@ -356,11 +408,12 @@
       </button>
      {/if}
     </div>
-    <div class="flex flex-wrap items-center gap-2 mt-3">
+    <div class="picker-filters flex flex-wrap items-center gap-2 mt-3">
      <div class="inline-flex items-center gap-1 p-1 bg-plate-2 border border-line rounded-md">
       {#each categories as category (category)}
        <button
         onclick={() => (selectedCategory = category)}
+        aria-pressed={selectedCategory === category}
         class={clsx(
          'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm font-500 transition-colors duration-120 focus-ring',
          selectedCategory === category ? 'bg-plate-3 text-paper' : 'text-paper-dim hover:text-paper'
@@ -376,12 +429,12 @@
      {#if searchQuery || selectedCategory !== 'Managed'}
       <button onclick={resetFilters} class="btn-ghost px-3 py-1.5 text-sm">
        <span class="i-tabler-filter-x text-sm" aria-hidden="true"></span>
-       Reset
+       <span class="picker-reset-label">Reset</span>
       </button>
      {/if}
     </div>
    </div>
-   <div class="flex-1 overflow-y-auto p-4 space-y-5" bind:this={scrollContainerEl}>
+   <div class="picker-list flex-1 overflow-y-auto p-4 space-y-5" bind:this={scrollContainerEl}>
     {#if filteredServers.length === 0}
      <div class="text-center py-12">
       <span
@@ -402,7 +455,7 @@
           data-server-id={server.id}
           class={clsx(
            'relative flex items-center gap-2 h-12 px-3 transition-colors duration-120',
-           flatIndex === selectedIndex
+           keyed && flatIndex === selectedIndex
             ? 'bg-accent/10'
             : hoveredServerId === server.id
               ? 'bg-plate-3'
@@ -411,7 +464,7 @@
           onmouseenter={() => (hoveredServerId = server.id)}
           onmouseleave={() => (hoveredServerId = null)}
           role="listitem"
-          animate:flip={{ duration: 200 }}
+          animate:flip={{ duration: motion && 200 }}
          >
           {#if server.category === 'General'}
            <div
@@ -434,7 +487,9 @@
            <button
             onclick={(e) => toggleFavorite(e, server)}
             class="group w-9 h-9 inline-flex items-center justify-center rounded-sm hover:bg-plate-4 transition-colors duration-120 focus-ring flex-shrink-0"
-            aria-label={server.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+            aria-label={server.isFavorite
+             ? `Remove ${server.name} from favorites`
+             : `Add ${server.name} to favorites`}
            >
             {#if server.isFavorite}
              <span class="i-tabler-star-filled text-lg text-warning" aria-hidden="true"></span>
@@ -452,7 +507,7 @@
            <span
             class={clsx(
              'chevron i-tabler-chevron-right text-base flex-shrink-0',
-             flatIndex === selectedIndex ? 'chevron-on text-accent' : 'text-paper-faint'
+             keyed && flatIndex === selectedIndex ? 'chevron-on text-accent' : 'text-paper-faint'
             )}
             aria-hidden="true"
            ></span>
@@ -464,8 +519,8 @@
      {/each}
     {/if}
    </div>
-   <div class="p-4 border-t border-line flex items-center justify-between gap-4">
-    <div class="text-xs text-paper-faint">
+   <div class="picker-foot p-4 border-t border-line flex items-center justify-between gap-4">
+    <div class="picker-touch-hide text-xs text-paper-faint">
      <kbd class="kbd-key">↑↓</kbd> Navigate
      <kbd class="kbd-key ml-2">Enter</kbd> Select
      <kbd class="kbd-key ml-2">Esc</kbd> Close
@@ -477,6 +532,73 @@
 {/if}
 
 <style>
+ .picker {
+  max-height: 85vh;
+  max-height: 85dvh;
+ }
+ /* Touch: no keyboard hints or counts. Short screens (landscape, keyboard up): the whole dialog
+    scrolls, so the list keeps its rows instead of being squeezed to nothing. */
+ @media (pointer: coarse), (max-height: 560px) {
+  .picker-touch-hide {
+   display: none;
+  }
+  .picker-foot {
+   justify-content: flex-end;
+  }
+ }
+ @media (max-height: 560px) {
+  .picker-wrap {
+   padding: 8px;
+  }
+  .picker {
+   max-height: calc(100vh - 16px);
+   max-height: calc(100dvh - 16px);
+   overflow-y: auto;
+  }
+  /* The search shares its row with the close button, the title is kept for screen readers only,
+     and Reset shrinks to its icon so it stays beside Managed and General. */
+  .picker-head {
+   display: grid;
+   grid-template-columns: minmax(0, 1fr) auto;
+   align-items: center;
+   gap: 8px;
+   padding: 12px;
+  }
+  .picker-title-row {
+   display: contents;
+  }
+  .picker-title,
+  .picker-reset-label {
+   position: absolute;
+   width: 1px;
+   height: 1px;
+   overflow: hidden;
+   clip-path: inset(50%);
+   white-space: nowrap;
+  }
+  .picker-head .picker-close {
+   grid-column: 2;
+   grid-row: 1;
+  }
+  .picker-head .picker-search {
+   grid-column: 1;
+   grid-row: 1;
+   margin-top: 0;
+  }
+  .picker-head .picker-filters {
+   grid-column: 1 / -1;
+   flex-wrap: nowrap;
+   margin-top: 0;
+  }
+  .picker-list {
+   flex: none;
+   overflow: visible;
+   padding: 8px;
+  }
+  .picker-foot {
+   display: none;
+  }
+ }
  /* The chosen row's chevron leans forward as the arrow keys move the selection. */
  .chevron {
   transition:

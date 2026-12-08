@@ -16,7 +16,14 @@ declare global {
    user?: User | null;
   }
   // interface PageData {}
-  // interface PageState {}
+  interface PageState {
+   /** The guild view below lg: Chat and Features are shallow entries over the page. */
+   view?: 'main' | 'chat' | 'features';
+   /** The server picker is open: Back closes it. */
+   picker?: boolean;
+   /** A dialog is open: Back closes it. Holds that dialog's id. */
+   modal?: number;
+  }
   // interface Platform {}
  }
 }

@@ -10,6 +10,7 @@
  import MemberPicker from './editors/MemberPicker.svelte';
  import MessageInput from './editors/MessageInput.svelte';
  import SecretInput from './editors/SecretInput.svelte';
+ import ChatText from '$lib/components/chat/ChatText.svelte';
  import Select from '$lib/components/generic/Select.svelte';
  import Switch from '$lib/components/generic/Switch.svelte';
  import type { GETGuildPlugin } from '$lib/scripts/index.js';
@@ -137,9 +138,12 @@
  let draft = $derived(initialText);
  let localError = $state('');
 
+ // Set by a change event, which fires before the blur that ends the same edit.
+ let changed = false;
  const commitText = () => {
-  if (draft === initialText) return;
+  changed = true;
   localError = '';
+  if (draft === initialText) return;
   if (kind === 'number') {
    if (draft.trim() === '') return onsave(null);
    const n = Number(draft);
@@ -156,6 +160,12 @@
   }
   onsave(draft === '' ? null : draft);
  };
+ // A refused value left as it was is sent again when the field is left again, for example once the
+ // connection is back. Only the typed fields: their draft survives a refusal.
+ const retry = () => {
+  if (!changed && error && ['string', 'number', 'duration', 'strings'].includes(kind)) commitText();
+  changed = false;
+ };
 
  const channelOptions = $derived.by(() => {
   const types =
@@ -170,6 +180,9 @@
   if (picked.join() === ids.join()) return;
   onsave(many ? picked : (picked[0] ?? null));
  };
+
+ // A failed save under the last field would sit out of sight below the pane's edge.
+ const reveal = (el: HTMLElement) => el.scrollIntoView({ block: 'nearest' });
 
  const display = (v: unknown): string => {
   if (v === null || v === undefined || v === '') return 'Not set';
@@ -206,10 +219,11 @@
   {/if}
  </div>
  {#if field.description}
-  <p class="mt-0.5 text-sm text-paper-dim max-w-prose whitespace-pre-line">{field.description}</p>
+  <!-- A switch's description is its label too, so tapping it toggles the switch. -->
+  <svelte:element this={kind === 'boolean' ? 'label' : 'p'} for={kind === 'boolean' ? id : undefined} class="block mt-0.5 text-sm text-paper-dim max-w-prose whitespace-pre-line"><ChatText text={field.description} plain /></svelte:element>
  {/if}
 
- <div class="mt-2 max-w-lg">
+ <div class="mt-2 max-w-lg" onfocusout={retry}>
   {#if kind === 'boolean'}
    <Switch name={id} label={field.label} checked={value === true} onchange={(checked) => onsave(checked)} />
   {:else if kind === 'string'}
@@ -283,17 +297,23 @@
 
  <!-- EmojiInput prints its own error line. -->
  {#if (localError || error) && kind !== 'emote'}
-  <p class="mt-1.5 text-sm text-danger" role="alert">{localError || error}</p>
+  <p class="mt-1.5 text-sm text-danger" role="alert" use:reveal>{localError || error}</p>
  {/if}
  {#if field.help}
   <details class="mt-1.5 text-sm text-paper-dim">
    <summary class="cursor-pointer text-paper-faint hover:text-paper w-fit">{field.help.label}</summary>
-   <p class="mt-1 max-w-prose whitespace-pre-line">{field.help.text}</p>
+   <p class="mt-1 max-w-prose whitespace-pre-line"><ChatText text={field.help.text} plain /></p>
   </details>
  {/if}
 </div>
 
 <style>
+ /* A finger-sized target for the help toggle; desktop keeps its density. */
+ @media (pointer: coarse) {
+  summary {
+   padding-block: 0.625rem;
+  }
+ }
  /* "Saved" comes in with its leaf and fades by itself; the page removes it shortly after. */
  .saved {
   position: relative;

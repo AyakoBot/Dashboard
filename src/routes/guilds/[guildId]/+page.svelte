@@ -10,14 +10,22 @@
  import Sprig from '$lib/components/design/Sprig.svelte';
  import NotJoined from '$lib/components/guild/NotJoined.svelte';
  import type { GuildBot } from '$lib/scripts/v3.js';
- import { pluginsOf } from '$lib/stores/livePlugins.svelte.js';
+ import { pluginsOf, refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
  import { pluginState } from '$lib/utils/settingsNav.js';
  import type { PageData } from './$types';
 
  const { data }: { data: PageData } = $props();
  const guild = $derived(data.guild);
  const baseURL = $derived(`/guilds/${guild.id}`);
- const plugins = $derived(pluginsOf(data.guild.id, data.plugins) ?? []);
+ // The list read again by Try again or after a save counts as loaded too.
+ const loaded = $derived(pluginsOf(data.guild.id, data.plugins));
+ const plugins = $derived(loaded ?? []);
+ let retrying = $state(false);
+ const retry = async () => {
+  retrying = true;
+  await refreshPlugins(guild.id);
+  retrying = false;
+ };
  const running = $derived(plugins.filter((p) => pluginState(p) === 'grown'));
  const switchedOff = $derived(plugins.filter((p) => pluginState(p) === 'out' && p.rows > 0));
  const notSetUp = $derived(plugins.filter((p) => pluginState(p) === 'out' && p.rows === 0));
@@ -48,7 +56,7 @@
  const members = $derived(data.details?.memberCount);
 
  const sentence = $derived(
-  data.plugins === null
+  loaded === null
    ? 'The feature list could not be loaded'
    : `${members ? `${members.toLocaleString('en')} members, ` : ''}${running.length} of ${plugins.length} features running`
  );
@@ -71,6 +79,11 @@
   {guild.name}
  </h1>
  <p class="relative mt-2.5 font-display italic text-xl text-paper-dim">{sentence}.</p>
+ {#if loaded === null}
+  <button type="button" class="btn-secondary relative mt-4 px-4 py-2 text-sm" disabled={retrying} onclick={retry}>
+   Try again
+  </button>
+ {/if}
 
  <p class="bots relative mt-4 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs text-paper-dim" aria-label="Bots on this server">
   <span class="inline-flex items-center gap-1.5">
@@ -118,7 +131,7 @@
        {#each bot.plugins as p (p.setting + '/' + p.rowId)}
         <a
          href="{baseURL}/{p.setting}?row={p.rowId}"
-         class="rounded-[0.35rem_1rem_0.35rem_1rem] border border-solid border-line px-2.5 py-1 text-sm text-paper-dim transition-colors duration-200 hover:bg-plate-3 hover:text-paper focus-ring"
+         class="inline-flex items-center rounded-[0.35rem_1rem_0.35rem_1rem] border border-solid border-line px-2.5 py-1 text-sm text-paper-dim transition-colors duration-200 hover:bg-plate-3 hover:text-paper focus-ring"
         >
          {p.title}
         </a>
@@ -230,6 +243,25 @@
   align-items: baseline;
   padding: 9px 0;
   border-bottom: 1px solid var(--plate-4);
+ }
+ /* On touch the whole row opens its feature, and the 44 px links keep their text centred. */
+ @media (pointer: coarse) {
+  .row {
+   position: relative;
+  }
+  .row a {
+   display: inline-flex;
+   align-items: center;
+  }
+  .row a::after {
+   content: '';
+   position: absolute;
+   inset: 0;
+  }
+  .cols a {
+   display: inline-flex;
+   align-items: center;
+  }
  }
  .row::before {
   counter-increment: r;

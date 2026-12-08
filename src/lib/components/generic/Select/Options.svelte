@@ -1,4 +1,6 @@
 <script lang="ts">
+ import { untrack } from 'svelte';
+ import { prefersReducedMotion } from 'svelte/motion';
  import { fly } from 'svelte/transition';
  import Option from './Option.svelte';
  import type { RChannel, RRole, RUser } from '@ayako/utility';
@@ -14,6 +16,8 @@
   selectSearch,
   listboxId,
   focusList = true,
+  searching = false,
+  hint = null,
   activeIndex = $bindable(0)
  }: {
   expanded: boolean;
@@ -26,6 +30,10 @@
   listboxId: string;
   /** Off where a search field above the list keeps the focus and passes its keys on. */
   focusList?: boolean;
+  /** A search started by typing has not answered yet. */
+  searching?: boolean;
+  /** Shown in an empty list before anything is typed. */
+  hint?: string | null;
   activeIndex?: number;
  } = $props();
 
@@ -40,8 +48,11 @@
   return text === null || text.toLowerCase().includes(selectSearch.trim().toLowerCase());
  };
 
+ // "Clear selection" leads the list only when there was something to clear as it opened, so rows
+ // do not move under the finger while several are picked.
+ let clearRow = $state(false);
  const filteredOptions = $derived(
-  required ? options.filter(filter) : ['Clear selection', ...options.filter(filter)]
+  clearRow ? ['Clear selection', ...options.filter(filter)] : options.filter(filter)
  );
 
  const handleKeyDown = (e: KeyboardEvent) => {
@@ -79,14 +90,23 @@
 
  $effect(() => {
   if (expanded) {
+   clearRow = untrack(() => !required && selectedOptions.length > 0);
    activeIndex = 0;
    if (focusList) listboxElement?.focus();
   }
  });
 
+ // On a phone the list opens low on the screen: bring all of it into view, also as it narrows.
+ $effect(() => {
+  void filteredOptions.length;
+  if (expanded && listboxElement && matchMedia('(max-width: 1023.98px)').matches) {
+   listboxElement.scrollIntoView({ block: 'nearest' });
+  }
+ });
+
  // A narrowed list starts at its first hit again: past "Clear selection" once something is typed.
  $effect(() => {
-  activeIndex = selectSearch.trim() && !required && options.some(filter) ? 1 : 0;
+  activeIndex = selectSearch.trim() && clearRow && options.some(filter) ? 1 : 0;
  });
 </script>
 
@@ -95,19 +115,23 @@
   bind:this={listboxElement}
   role="listbox"
   id={listboxId}
-  class="panel-2 shadow-overlay absolute top-full left-0 z-100 mt-1 w-full max-h-64 overflow-y-auto select-none"
+  class="panel-2 shadow-overlay absolute top-full left-0 z-100 mt-1 w-full max-h-64 overflow-y-auto select-none scroll-mb-3"
   onkeydown={handleKeyDown}
+  onmousedown={(e) => e.preventDefault()}
   tabindex="-1"
-  aria-activedescendant={`option-${activeIndex}`}
-  transition:fly={{ y: 4, duration: 180 }}
+  aria-activedescendant={`${listboxId}-${activeIndex}`}
+  transition:fly={{ y: 4, duration: prefersReducedMotion.current ? 0 : 180 }}
  >
-  {#if selectSearch.trim() && !options.some(filter)}
+  {#if searching}
+   <p class="px-3 py-2 text-sm text-paper-faint">Searching</p>
+  {:else if selectSearch.trim() && !options.some(filter)}
    <p class="px-3 py-2 text-sm text-paper-faint">No match.</p>
+  {:else if hint && !selectSearch.trim() && !options.length}
+   <p class="px-3 py-2 text-sm text-paper-faint">{hint}</p>
   {/if}
   {#each filteredOptions as opt, i (i)}
    <Option
-    {i}
-    {required}
+    id={`${listboxId}-${i}`}
     opt={opt as TOption}
     {single}
     {selectedOptions}

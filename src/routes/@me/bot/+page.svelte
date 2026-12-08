@@ -41,7 +41,7 @@
 <div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
  <div class="max-w-3xl">
   <header>
-   <p class="section-label">Personal</p>
+   <p class="section-label">Personal · API access</p>
    <h1 class="font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper mt-2">API access</h1>
    <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">
     A token is shown once, when it is generated.
@@ -71,7 +71,7 @@
    <h2 class="section-label">Links</h2>
    <ul class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
     {#each links as link (link.href)}
-     <li><a class="link-quiet" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a></li>
+     <li><a class="link-quiet inline-flex items-center" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a></li>
     {/each}
    </ul>
   </section>

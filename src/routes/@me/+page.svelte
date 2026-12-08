@@ -146,28 +146,32 @@
       </a>
      {/each}
     </div>
-    <p class="mt-2 text-xs text-paper-faint">
+    <p class="fine-only mt-2 text-xs text-paper-faint">
      All servers: <kbd class="kbd-key">Ctrl K</kbd> opens the server picker.
     </p>
+    <p class="coarse-only mt-2 text-xs text-paper-faint">All servers: the search seal opens the server picker.</p>
    {:else}
-    <p class="mt-4 text-sm text-paper-dim">
+    <p class="fine-only mt-4 text-sm text-paper-dim">
      No favorite or recent servers yet. Press <kbd class="kbd-key">Ctrl K</kbd> to open the server
      picker.
+    </p>
+    <p class="coarse-only mt-4 text-sm text-paper-dim">
+     No favorite or recent servers yet. The search seal opens the server picker.
     </p>
    {/if}
   </section>
 
   <section class="border-t border-line pt-6">
    <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-paper-dim">
-    <span class="flex items-center gap-1.5">
+    <span class="fine-only flex items-center gap-1.5">
      <kbd class="kbd-key">?</kbd>
      <span>shortcuts</span>
     </span>
-    <span class="flex items-center gap-1.5">
+    <span class="fine-only flex items-center gap-1.5">
      <kbd class="kbd-key">Ctrl K</kbd>
      <span>servers</span>
     </span>
-    <span class="flex items-center gap-1.5">
+    <span class="fine-only flex items-center gap-1.5">
      <kbd class="kbd-key">g d</kbd>
      <span>your area</span>
      <kbd class="kbd-key">g r</kbd>
@@ -210,6 +214,18 @@
   top: -20px;
   opacity: 0.45;
   pointer-events: none;
+ }
+ /* Touch screens have no Ctrl K or shortcuts: point to the search seal instead. */
+ .coarse-only {
+  display: none;
+ }
+ @media (pointer: coarse) {
+  .fine-only {
+   display: none;
+  }
+  .coarse-only {
+   display: block;
+  }
  }
  @media (min-width: 1024px) {
   .engraving {

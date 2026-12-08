@@ -3,7 +3,8 @@
   * The setup chat: the one paper sheet laid on the plate, torn along its left edge and taped
   * down. With no backend connected (`connected` false) it says so plainly and keeps the
   * composer disabled; it never shows canned replies. While a request runs (`busy`) the
-  * composer is disabled too; `error` is the API's message for the last failed request.
+  * composer is read-only, so it keeps focus and the phone keyboard; `error` is the API's
+  * message for the last failed request.
   */
  import Bloom from '$lib/components/design/Bloom.svelte';
  import Leaf from '$lib/components/design/Leaf.svelte';
@@ -72,6 +73,26 @@
 
  let draft = $state('');
  let composer = $state<HTMLTextAreaElement>();
+ let sheet = $state<HTMLElement>();
+ let log = $state<HTMLDivElement>();
+
+ // ---- the log follows its newest line while the reader is at (or near) the end
+ let stick = true;
+ const toEnd = () => {
+  if (stick && log) log.scrollTop = log.scrollHeight;
+ };
+ $effect(() => {
+  void items;
+  void busy;
+  toEnd();
+ });
+ // Also when the log first gets a size (the Chat view opens) or changes it (phone keyboard).
+ $effect(() => {
+  if (!log) return;
+  const ro = new ResizeObserver(toEnd);
+  ro.observe(log);
+  return () => ro.disconnect();
+ });
 
  // ---- # channels · @ roles: a menu above the composer, filtered by what follows the trigger
  type Pick = { id: string; name: string; type?: number; color?: number };
@@ -80,6 +101,8 @@
  let mention = $state<{ trigger: '#' | '@'; query: string; start: number; end: number } | null>(null);
  let active = $state(0);
  let dismissed = -1;
+ // The menu never reaches past the top of the sheet: 16rem at most, less on a short screen.
+ let menuMax = $state(256);
 
  const get = (path: string) =>
   fetch('/api', {
@@ -108,6 +131,7 @@
   dismissed = -1;
   if (mention?.start !== start || mention.query !== m[3]) active = 0;
   mention = { trigger: m[2] as '#' | '@', query: m[3], start, end };
+  if (sheet) menuMax = Math.max(88, Math.min(256, el.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 16));
   void load();
  };
 
@@ -208,14 +232,17 @@
   if (!text || !connected || busy) return;
   const sent = onsend?.(text);
   draft = '';
-  // The composer is disabled while busy, so nothing typed since can be overwritten.
+  stick = true;
+  // After Tab and Enter on Send the composer takes the next message.
+  composer?.focus();
+  // The composer is read-only while busy, so nothing typed since can be overwritten.
   sent?.then((ok) => {
    if (!ok) draft = text;
   });
  };
 </script>
 
-<aside aria-label="Setup chat" class="on-sheet sheet relative flex flex-col min-h-0 h-full bg-sheet text-quill">
+<aside bind:this={sheet} aria-label="Setup chat" class="on-sheet sheet relative flex flex-col min-h-0 h-full bg-sheet text-quill">
  <TornEdge side="left" class="torn" />
  <Tape class="-left-11 top-2.5 hidden lg:block" angle={-36} width={74} />
 
@@ -226,7 +253,17 @@
 
  {#if connected && agreed === false}<ChatPrivacy onagree={agree} />{/if}
 
- <div inert={locked} class="relative flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 px-6 pt-2 pb-6" role="log" aria-label="Conversation" aria-live="polite">
+ <div
+  inert={locked}
+  class="relative flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 px-6 pt-2 pb-6"
+  role="log"
+  aria-label="Conversation"
+  aria-live="polite"
+  bind:this={log}
+  onscroll={() => {
+   if (log) stick = log.scrollHeight - log.clientHeight - log.scrollTop < 48;
+  }}
+ >
   {#if items.length === 0}
    <div class="empty-ink" aria-hidden="true">
     <span class="empty-sprig"><Sprig size={128} color="var(--quill-faint)" /></span>
@@ -245,7 +282,7 @@
   {/if}
   {#each items as item, i (item.id)}
    <div class="flex flex-col" class:settle={fresh(item, i)}>
-    <ChatItemView {item} {onconfirm} {ondismiss} {onrevert} {onreview} />
+    <ChatItemView {item} {busy} {onconfirm} {ondismiss} {onrevert} {onreview} />
    </div>
   {/each}
   {#if busy}
@@ -261,9 +298,9 @@
    send();
   }}
  >
-  <div class="relative flex items-end gap-2.5">
+  <div class="composer-row relative flex items-end gap-2.5">
    {#if mention}
-    <div class="card-sheet absolute bottom-full left-0 right-0 mb-2 py-1.5 max-h-64 overflow-y-auto">
+    <div class="card-sheet absolute bottom-full left-0 right-0 mb-2 py-1.5 overflow-y-auto" style:max-height="{menuMax}px">
      {#if lists === 'failed'}
       <p class="px-3 py-1.5 text-sm text-quill-soft">{mention.trigger === '#' ? 'Channels' : 'Roles'} could not be loaded.</p>
      {:else if !lists}
@@ -277,7 +314,7 @@
          id="chat-mention-{i}"
          role="option"
          aria-selected={i === active}
-         class="flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer aria-selected:bg-quill/10"
+         class="tap flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer aria-selected:bg-quill/10"
          onmousedown={(e) => {
           e.preventDefault();
           void choose(pick);
@@ -304,9 +341,12 @@
    <textarea
     id="chat-composer"
     rows="1"
-    class="input-sheet min-h-11 resize-none"
+    class="composer input-sheet min-w-0 min-h-11 resize-none"
     placeholder={connected ? 'What do you want set up?' : 'Not connected yet'}
-    disabled={!connected || busy}
+    disabled={!connected}
+    readonly={busy}
+    aria-disabled={busy}
+    enterkeyhint="send"
     role="combobox"
     aria-autocomplete="list"
     aria-expanded={!!mention && matches.length > 0}
@@ -328,18 +368,32 @@
      }
     }}
    ></textarea>
-   <button type="submit" class="btn-quill min-h-9.5 px-4 text-sm" disabled={!connected || busy}>Send</button>
+   <!-- Focus stays in the composer: the phone keyboard stays up and nothing shifts under the finger. -->
+   <button type="submit" class="tap btn-quill min-h-9.5 px-4 text-sm" disabled={!connected || busy} onmousedown={(e) => e.preventDefault()}>Send</button>
   </div>
   {#if error}<p class="mt-2 text-sm leading-normal text-petal-ink" role="alert">{error}</p>{/if}
   {#if connected}
-   <p class="flex flex-wrap justify-between gap-x-3 mt-2 font-mono text-[0.6875rem] text-quill-soft">
-    <span>Enter send · # channels · @ roles</span><span>Processed by DeepSeek in China</span>
+   <p class="hints flex flex-wrap justify-between gap-x-3 mt-2 font-mono text-[0.6875rem] text-quill-soft">
+    <span><span class="hidden lg:inline">Enter send ·</span> # channels · @ roles</span><span>Processed by DeepSeek in China</span>
    </p>
   {/if}
  </form>
 </aside>
 
 <style>
+ /* The placeholder stays on the composer's one row; in a narrow composer (a 320px phone, the
+    20rem chat pane from 1024px) it is a little smaller to fit. */
+ .composer-row {
+  container-type: inline-size;
+ }
+ .composer::placeholder {
+  white-space: nowrap;
+ }
+ @container (max-width: 289.98px) {
+  .composer::placeholder {
+   font-size: 0.875rem;
+  }
+ }
  .sheet {
   filter: drop-shadow(-10px 0 16px rgba(0, 0, 0, 0.32));
  }
@@ -397,6 +451,16 @@
   }
   .sheet :global(.torn) {
    display: none;
+  }
+  /* While typing on a phone the keyboard takes the room; the hint lines give it back. */
+  form:focus-within .hints {
+   display: none;
+  }
+ }
+ /* Touch targets: 44px on coarse pointers, desktop keeps its density. */
+ @media (pointer: coarse) {
+  .tap {
+   min-height: 44px;
   }
  }
 </style>

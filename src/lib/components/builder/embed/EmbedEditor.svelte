@@ -152,6 +152,17 @@
   saving = false;
  };
 
+ // ---- the sticky bar: a focused control scrolls to just above it
+ let bar = $state<HTMLElement | null>(null);
+ let barHeight = $state(0);
+ // Chrome scrolls a focused textarea to its caret and ignores scroll-margin, so this catches it.
+ const clearBar = (e: FocusEvent) => {
+  const el = e.target;
+  if (!(el instanceof HTMLElement) || !bar) return;
+  if (el.getBoundingClientRect().bottom > bar.getBoundingClientRect().top)
+   el.scrollIntoView({ block: 'nearest' });
+ };
+
  // ---- placeholders go to the caret of the text field that last had focus
  let lastField: HTMLInputElement | HTMLTextAreaElement | null = null;
  let insertNote = $state('');
@@ -192,7 +203,8 @@
    </div>
   {/if}
 
-  <div class="eb-split">
+  <!-- Focused controls stop above the sticky bar instead of under it. -->
+  <div class="eb-split" style:--eb-bar-space="{barHeight + 24}px" onfocusin={clearBar}>
    <div class="eb-side">
     <EmbedPreview {draft} />
     <EmbedJson bind:draft />
@@ -205,8 +217,8 @@
   </div>
 
   <!-- Stays in view while the form scrolls, so the outcome of Save is always visible. -->
-  <div class="eb-bar panel mt-8 px-4 py-3">
-   <div aria-live="polite">
+  <div class="eb-bar panel mt-8 px-4 py-3" bind:offsetHeight={barHeight} bind:this={bar}>
+   <div class="eb-msgs" aria-live="polite">
     {#if problems.length}
      <p class="mb-1.5 text-sm text-danger">
       {problems[0]}
@@ -215,11 +227,10 @@
     {/if}
     {#if saveNote && !saveNote.ok}<p class="mb-1.5 text-sm text-danger">{saveNote.text}</p>{/if}
    </div>
-   <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+   <div class="eb-row flex flex-wrap items-center gap-x-3 gap-y-2">
     <p class="mr-auto text-sm text-paper-dim" role="status">
-     {#if problems.length}
-      Shorten the embed to save it.
-     {:else if stored === null}
+     <!-- With a problem line, the line itself says what to shorten. -->
+     {#if problems.length}{:else if stored === null}
       Not loaded, so it cannot be saved.
      {:else if dirty}
       Changes are not saved.
@@ -232,6 +243,7 @@
       'font-mono text-[0.6875rem]',
       total > limits.total ? 'text-danger' : 'text-paper-faint'
      )}
+     class:eb-count-spare={problems.length > 0}
      title="Characters Discord counts across the whole embed"
     >
      {total} / {limits.total}
@@ -278,9 +290,37 @@
    overflow-y: auto;
   }
  }
+ .eb-split :global(:is(input, textarea, select, button)) {
+  scroll-margin-bottom: var(--eb-bar-space);
+ }
  .eb-bar {
   position: sticky;
   bottom: 0.75rem;
   z-index: 2;
+ }
+ /* Below the desktop layout the bar is one row, so it stays short on small screens. */
+ @media (max-width: 1023.98px) {
+  .eb-bar {
+   display: flex;
+   align-items: center;
+   gap: 0.75rem;
+  }
+  .eb-msgs {
+   flex: 0 1 auto;
+   min-width: 0;
+  }
+  .eb-msgs:empty {
+   display: none;
+  }
+  .eb-msgs p {
+   margin: 0;
+  }
+  .eb-row {
+   display: contents;
+  }
+  /* The problem line already names the limit. */
+  .eb-count-spare {
+   display: none;
+  }
  }
 </style>

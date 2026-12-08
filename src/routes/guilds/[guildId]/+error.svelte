@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { invalidateAll } from '$app/navigation';
  import { page } from '$app/state';
  import ShellWilt from '$lib/components/design/ShellWilt.svelte';
 
@@ -22,23 +23,37 @@
   404: 'The server you are looking for could not be found'
  };
 
+ // A feature that failed links back to its server; the server's own page links to the dashboard.
+ const serverURL = $derived(`/guilds/${page.params.guildId}`);
+ // Below the server's own page, a 404 is a page of a server that exists.
+ const missingPage = $derived(status === 404 && page.url.pathname !== serverURL);
  const icon = $derived(icons[status] ?? 'i-tabler-alert-triangle');
- const title = $derived(titles[status] ?? 'Something Went Wrong');
+ const title = $derived(missingPage ? 'Page Not Found' : (titles[status] ?? 'Something Went Wrong'));
  const message = $derived(
-  error?.message || fallbackMessages[status] || 'An unexpected error occurred'
+  error?.message ||
+   (missingPage ? 'This page does not exist on this server' : fallbackMessages[status]) ||
+   'An unexpected error occurred'
  );
- const action = $derived(
-  status === 401
-   ? { text: 'Log In', href: '/login' }
-   : { text: 'Back to Dashboard', href: '/@me' }
+ const back = $derived(
+  page.url.pathname === serverURL
+   ? { text: 'Back to Dashboard', href: '/@me' }
+   : { text: 'Back to server', href: serverURL }
  );
+ const action = $derived(status === 401 ? { text: 'Log In', href: '/login' } : back);
+ // A server or rate-limit failure may pass; loading the page again is the first remedy.
+ const retryable = $derived(status >= 500 || status === 429);
+ let retrying = $state(false);
+ const retry = async () => {
+  retrying = true;
+  await invalidateAll().finally(() => (retrying = false));
+ };
 </script>
 
 <svelte:head>
  <title>{status} {title} · Ayako Dashboard</title>
 </svelte:head>
 
-<div class="min-h-screen flex items-center justify-center p-6 bg-plate-0 texture-weave">
+<div class="min-h-full flex items-center justify-center p-6 bg-plate-0 texture-weave">
  <div class="plate-block max-w-xl w-full">
   <div class="wilt" aria-hidden="true"><ShellWilt /></div>
   <p class="font-mono text-accent text-sm mb-3" aria-hidden="true">
@@ -67,13 +82,21 @@
   {/if}
 
   <div class="mt-8 flex flex-wrap items-center gap-3">
-   <a href={action.href} class="btn-primary h-9 px-4 text-sm">
-    <span
-     class={[status === 401 ? 'i-tabler-login' : 'i-tabler-arrow-left', 'text-base']}
-     aria-hidden="true"
-    ></span>
-    {action.text}
-   </a>
+   {#if retryable}
+    <button type="button" onclick={retry} disabled={retrying} class="btn-primary h-9 px-4 text-sm">
+     <span class="i-tabler-refresh text-base" aria-hidden="true"></span>
+     Try again
+    </button>
+    <a href={back.href} class="btn-secondary h-9 px-4 text-sm">{back.text}</a>
+   {:else}
+    <a href={action.href} class="btn-primary h-9 px-4 text-sm">
+     <span
+      class={[status === 401 ? 'i-tabler-login' : 'i-tabler-arrow-left', 'text-base']}
+      aria-hidden="true"
+     ></span>
+     {action.text}
+    </a>
+   {/if}
    {#if status === 403}
     <button onclick={() => history.back()} class="btn-secondary h-9 px-4 text-sm">
      Go Back

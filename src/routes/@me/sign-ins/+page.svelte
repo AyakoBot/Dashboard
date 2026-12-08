@@ -22,6 +22,7 @@
   guilds: 'Your servers',
   'guilds.join': 'Add you to servers',
   'applications.builds.read': 'Read your applications',
+  'applications.commands': 'Commands in your servers',
   'applications.commands.permissions.update': 'Command permissions'
  };
 
@@ -92,7 +93,7 @@
      </div>
     {/if}
 
-    <div class="min-w-0 flex-1 basis-56">
+    <div class="min-w-0 flex-1 basis-40">
      <p class="flex flex-wrap items-baseline gap-x-2">
       <span class="font-display text-base font-600 text-paper">
        {nameOf(app) ?? (app.name ? 'Deleted app' : kindLabel[app.kind])}

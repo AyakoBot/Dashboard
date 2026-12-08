@@ -155,7 +155,8 @@
   searchable
   ontyping={search}
  />
- <p class="mt-1 font-mono text-[0.6875rem] text-paper-faint" aria-live="polite">
+ <!-- The list shows "Searching" itself; this only announces it. -->
+ <p class="sr-only" aria-live="polite">
   {searching ? 'Searching' : ''}
  </p>
 </div>

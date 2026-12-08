@@ -5,16 +5,14 @@
 
  const {
   optionClick,
-  required,
   opt,
   single,
   selectedOptions,
-  i,
+  id,
   isActive = false
  }: {
-  i: number;
+  id: string;
   selectedOptions: (string | RUser | RRole | RChannel)[];
-  required: boolean;
   opt: string | RUser | RRole | RChannel;
   single: boolean;
   optionClick: (opt: string | RUser | RRole | RChannel) => void;
@@ -22,6 +20,7 @@
  } = $props();
 
  let element: HTMLDivElement | null = $state(null);
+ const clear = $derived(opt === 'Clear selection');
 
  const isSelected = $derived.by(() => {
   if (typeof opt === 'string') {
@@ -41,7 +40,7 @@
 
 <div
  bind:this={element}
- id={`option-${i}`}
+ {id}
  onclick={() => optionClick(opt)}
  onkeydown={(e) => (e.key === 'Enter' ? optionClick(opt) : undefined)}
  role="option"
@@ -49,7 +48,7 @@
  class={clsx(
   'relative flex min-h-11 cursor-pointer items-center px-3 py-2 pr-9 text-left text-sm transition-colors duration-120 hover:bg-plate-3',
   isActive && 'bg-plate-3',
-  isSelected ? 'text-accent' : !required && !i ? 'text-paper-faint' : 'text-paper'
+  isSelected ? 'text-accent' : clear ? 'text-paper-faint' : 'text-paper'
  )}
  aria-selected={isSelected}
 >
@@ -58,9 +57,9 @@
  </span>
  {#if !single}
   <div class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-   {#if isSelected && (!!i || required)}
+   {#if isSelected && !clear}
     <span class="i-tabler-checkbox select-none block" aria-hidden="true"></span>
-   {:else if !!i || required}
+   {:else if !clear}
     <span class="i-tabler-square-dashed select-none block" aria-hidden="true"></span>
    {/if}
   </div>

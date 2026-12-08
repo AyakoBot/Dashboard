@@ -16,6 +16,7 @@
  import Leaf from '$lib/components/design/Leaf.svelte';
 
  const { groups, current }: { groups: StemGroup[]; current: string } = $props();
+ const stateText = { grown: 'running', bud: 'unfinished', out: 'off' } as const;
 </script>
 
 {#each groups as group (group.label)}
@@ -25,17 +26,20 @@
    {#each group.items as item (item.href)}
     <li class="relative">
      <span class="mark"><Leaf state={item.state ?? 'node'} /></span>
+     <!-- flex centres the label in a link grown to 44 px on touch, level with its mark. -->
      <a
       href={item.href}
       aria-current={current === item.href ? 'page' : undefined}
-      class="block py-1 px-2 text-[0.95rem] leading-snug text-paper-dim rounded-[0.3rem_0.8rem_0.3rem_0.8rem] transition-colors duration-200 hover:bg-plate-3 hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
+      class="flex items-center py-1 px-2 text-[0.95rem] leading-snug text-paper-dim rounded-[0.3rem_0.8rem_0.3rem_0.8rem] transition-colors duration-200 hover:bg-plate-3 hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
      >
-      {item.label}
-      {#if item.tag}
-       <span class="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-paper-faint ml-1.5"
-        >{item.tag}</span
-       >
-      {/if}
+      <span>
+       {item.label}{#if item.tag}{' '}<span class="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-paper-faint ml-1.5 whitespace-nowrap"
+         >{item.tag}</span
+        >
+       {/if}<!-- The mark is hidden from assistive tech, so its state is said here. -->{#if item.state && item.state !== 'node'}<span
+         class="sr-only">, {stateText[item.state]}</span
+        >{/if}
+      </span>
      </a>
     </li>
    {/each}

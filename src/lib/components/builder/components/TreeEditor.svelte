@@ -11,6 +11,7 @@
  import Button from '$lib/components/generic/Button.svelte';
  import Switch from '$lib/components/generic/Switch.svelte';
  import clsx from 'clsx';
+ import { tick } from 'svelte';
  import { unknownPlaceholders, type PlaceholderGroup } from '../shared/placeholders.js';
  import {
   addableInside,
@@ -95,6 +96,14 @@
   notice = '';
   tree = result.tree;
   selected = result.path || null;
+ };
+
+ // Below lg the fields of a component sit under the outline, out of sight; bring them up.
+ let editor = $state<HTMLElement>();
+ const reveal = async () => {
+  if (!matchMedia('(max-width: 1023.98px)').matches) return;
+  await tick();
+  editor?.scrollIntoView({ block: 'start' });
  };
 
  // Where a new component goes. Follows the selection, until the user picks another place.
@@ -237,7 +246,10 @@
       class="w-full flex items-baseline gap-2 py-1.5 pr-3 text-left text-sm text-paper-dim hover:bg-plate-3 hover:text-paper aria-[current=true]:bg-plate-3 aria-[current=true]:text-paper focus-ring"
       style="padding-left: {0.75 + entry.depth * 1.1}rem"
       aria-current={entry.path === selected}
-      onclick={() => (selected = entry.path)}
+      onclick={() => {
+       selected = entry.path;
+       void reveal();
+      }}
      >
       <span class="shrink-0 font-500 text-paper">{kindNames[entry.node.type]}</span>
       <span class="truncate">{summary(entry.node)}</span>
@@ -271,7 +283,11 @@
   {/if}
   <div class="mt-2 flex flex-wrap gap-2">
    {#each addable as kind (kind)}
-    <Button variant="secondary" size="xs" onclick={() => apply(addNode(tree, spot.parent, kind, spot.index, !!attach))}>
+    <Button variant="secondary" size="xs" onclick={() => {
+      const result = addNode(tree, spot.parent, kind, spot.index, !!attach);
+      apply(result);
+      if (result.ok) void reveal();
+     }}>
      {addKinds[kind]}
     </Button>
    {:else}
@@ -288,7 +304,7 @@
 
 {#if node && selected}
  {@const path = selected}
- <section class="mt-6 panel-2 p-4" aria-labelledby="{uid}-node">
+ <section bind:this={editor} class="cb-node mt-6 panel-2 p-4" aria-labelledby="{uid}-node">
   <div class="flex flex-wrap items-center justify-between gap-2">
    <h3 id="{uid}-node" class="font-display text-lg font-600 text-paper">{kindNames[node.type]}</h3>
    <div class="flex gap-1">
@@ -515,3 +531,9 @@
   {/key}
  </section>
 {/if}
+
+<style>
+ .cb-node {
+  scroll-margin-top: 1rem;
+ }
+</style>

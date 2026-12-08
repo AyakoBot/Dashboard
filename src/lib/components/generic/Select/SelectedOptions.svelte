@@ -20,10 +20,6 @@
   {#each selectedOptions as opt, j (j)}
    <SelectedOption {single} {optionClick} {opt} />
   {/each}
-
-  {#if !single}
-   <div class="text-paper-faint select-none pointer-events-none">{label}</div>
-  {/if}
  </div>
 {:else}
  <div class="text-paper-faint select-none pointer-events-none">{label}</div>

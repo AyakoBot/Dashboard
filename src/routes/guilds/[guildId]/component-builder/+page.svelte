@@ -78,6 +78,18 @@
  const rename = async (value: unknown) => {
   const id = rowId;
   if (!id) return;
+  // Features find a design by its name, so two of one name would be one too many.
+  const name = typeof value === 'string' ? value.trim() : '';
+  const column = nameField?.column;
+  if (
+   name &&
+   column &&
+   schema.rows.some((r) => r.id !== id && String(r.values[column] ?? '').trim() === name)
+  ) {
+   nameError = `Another design is already called ${name}.`;
+   nameFailures += 1;
+   return;
+  }
   renaming = true;
   nameError = '';
   const res = await renameDesign(data.guildId, id, typeof value === 'string' ? value : '');
@@ -222,22 +234,22 @@
    {/if}
   </header>
 
-  <nav class="mt-6 flex flex-wrap gap-2" aria-label="What to do here">
+  <nav class="mt-6 inline-flex gap-0.5 bg-plate-2 border border-line rounded-md p-0.5" aria-label="Builder mode">
    <a
     href={modeHref(false)}
     data-sveltekit-noscroll
     aria-current={sendMode ? undefined : 'page'}
-    class="px-3.5 py-1.5 rounded-[0.35rem_1rem_0.35rem_1rem] border border-line text-sm text-paper-dim hover:bg-plate-3 hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper aria-[current=page]:border-line-strong focus-ring"
+    class="inline-flex items-center px-3 py-1.5 rounded-sm text-sm font-500 text-paper-dim hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
    >
-    Saved designs{#if unsaved.length}<span class="text-warning"> · not saved</span>{/if}
+    <span>Saved designs{#if unsaved.length}<span class="text-warning">&nbsp;· not saved</span>{/if}</span>
    </a>
    <a
     href={modeHref(true)}
     data-sveltekit-noscroll
     aria-current={sendMode ? 'page' : undefined}
-    class="px-3.5 py-1.5 rounded-[0.35rem_1rem_0.35rem_1rem] border border-line text-sm text-paper-dim hover:bg-plate-3 hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper aria-[current=page]:border-line-strong focus-ring"
+    class="inline-flex items-center px-3 py-1.5 rounded-sm text-sm font-500 text-paper-dim hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
    >
-    Send a message{#if unsent}<span class="text-warning"> · not sent</span>{/if}
+    <span>Send a message{#if unsent}<span class="text-warning">&nbsp;· not sent</span>{/if}</span>
    </a>
   </nav>
  </div>

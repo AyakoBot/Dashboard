@@ -18,8 +18,8 @@
 
 <style>
  .tape {
+  /* Absolute positioning makes it a block; no display here, so a parent's `hidden` holds. */
   position: absolute;
-  display: block;
   z-index: 3;
   height: 22px;
   width: var(--tape-width);

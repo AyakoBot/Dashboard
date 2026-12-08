@@ -24,7 +24,7 @@
  ];
 </script>
 
-<div class="absolute inset-0 z-10 flex overflow-y-auto p-5 bg-sheet/80 backdrop-blur-[2px]">
+<div class="absolute inset-0 z-10 flex overflow-y-auto p-5 bg-sheet/90">
  <div role="dialog" aria-labelledby="chat-privacy-title" class="card-sheet relative m-auto w-full max-w-sm px-5 py-4.5">
   <Tape class="-top-2.5 left-8" angle={-4} />
   <h2 id="chat-privacy-title" class="font-display text-xl font-600 leading-snug">Before you use the chat</h2>

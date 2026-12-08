@@ -109,20 +109,15 @@
     </div>
    </Card>
 
-   <Card
-    title={selectedId ? 'Usage Analytics' : 'Select a Link'}
-    description={selectedId
-     ? 'Detailed usage timeline for the selected short URL'
-     : 'Choose a short link from the list to inspect its usage history'}
-   >
-    {#if selectedId}
+   {#if selectedId}
+    <Card title="Usage Analytics" description="Detailed usage timeline for the selected short URL">
      {@render children()}
-    {:else}
-     <div class="space-y-3 text-sm text-paper-dim">
-      <p>Select a short link to see its visits.</p>
-     </div>
-    {/if}
-   </Card>
+    </Card>
+   {:else if urls.length}
+    <Card title="Select a Link">
+     <p class="text-sm text-paper-dim">Select a short link to see its visits.</p>
+    </Card>
+   {/if}
   </section>
  </div>
 </div>

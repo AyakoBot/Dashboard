@@ -10,11 +10,14 @@
  type Confirm = Extract<ChatItem, { kind: 'confirm' }>;
  const {
   item,
+  busy = false,
   onconfirm,
   ondismiss,
   onrevert
  }: {
   item: Confirm;
+  /** A chat request is running: the buttons wait, so a second tap is never swallowed unseen. */
+  busy?: boolean;
   onconfirm?: () => void;
   ondismiss?: () => void;
   onrevert?: () => void;
@@ -24,6 +27,10 @@
  // already stamped when the conversation loaded lies still.
  // svelte-ignore state_referenced_locally
  const arrivedStamped = item.state === 'done';
+
+ const footer = $derived(
+  item.state === 'pending' || ((item.state === 'failed' || item.state === 'unsure') && !!item.stamp) || (item.state === 'done' && !!onrevert)
+ );
 </script>
 
 <section class="card-sheet card relative" class:opacity-60={item.state === 'dismissed'} aria-label={item.title}>
@@ -65,20 +72,22 @@
   {/if}
  </div>
 
- <footer class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pt-3 pb-3.5 border-t border-quill/15">
-  {#if item.state === 'pending'}
-   <button type="button" class="btn-petal min-h-9.5 px-5 text-[0.95rem]" onclick={onconfirm}>
-    {item.confirmLabel}
-   </button>
-   <button type="button" class="link-quill text-sm" onclick={ondismiss}>Not now</button>
-  {:else if (item.state === 'failed' || item.state === 'unsure') && item.stamp}
-   <p class="text-[0.95rem] leading-normal text-petal-ink">{item.stamp}</p>
-  {:else if item.state === 'done' && onrevert}
-   <button type="button" class="btn-quill min-h-8.5 px-3.5 text-sm" onclick={onrevert}>
-    Change it back
-   </button>
-  {/if}
- </footer>
+ {#if footer}
+  <footer class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pt-3 pb-3.5 border-t border-quill/15">
+   {#if item.state === 'pending'}
+    <button type="button" class="tap btn-petal min-h-9.5 px-5 text-[0.95rem]" disabled={busy} onclick={onconfirm}>
+     {item.confirmLabel}
+    </button>
+    <button type="button" class="link-quill text-sm disabled:opacity-50 disabled:cursor-not-allowed" disabled={busy} onclick={ondismiss}>Not now</button>
+   {:else if (item.state === 'failed' || item.state === 'unsure') && item.stamp}
+    <p class="text-[0.95rem] leading-normal text-petal-ink">{item.stamp}</p>
+   {:else if item.state === 'done' && onrevert}
+    <button type="button" class="tap btn-quill min-h-8.5 px-3.5 text-sm" disabled={busy} onclick={onrevert}>
+     Change it back
+    </button>
+   {/if}
+  </footer>
+ {/if}
 </section>
 
 <style>
@@ -124,6 +133,12 @@
  }
  .press {
   animation: stamp-press 0.45s var(--ease-organic) backwards;
+ }
+ /* Touch targets: 44px on coarse pointers, desktop keeps its density. */
+ @media (pointer: coarse) {
+  .tap {
+   min-height: 44px;
+  }
  }
  @media (max-width: 520px) {
   .rows {

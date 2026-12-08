@@ -40,30 +40,41 @@
     'Full WRITE access to add you to any server Ayako can create invites in. We will never add you to a server without your consent. You consent to be added to the support server by allowing this scope.'
   }
  ];
+
+ let openScope = $state<string | null>(null);
 </script>
 
 <form use:enhance action="/@me?/login" method="post">
  <div class="divide-y divide-line">
   {#each scopes as scope (scope.scope)}
    <div class="py-3">
-    <div class="group relative flex items-center gap-3 text-sm text-paper">
-     <span class="i-tabler-info-circle shrink-0 text-paper-dim" aria-hidden="true"></span>
+    <div class="flex items-center gap-3 text-sm text-paper">
+     <button
+      type="button"
+      class="btn-ghost shrink-0 -ml-1 p-1 text-paper-dim"
+      aria-label="Access granted by {scope.name}"
+      aria-expanded={openScope === scope.scope}
+      onclick={() => (openScope = openScope === scope.scope ? null : scope.scope)}
+     >
+      <span class="i-tabler-info-circle block" aria-hidden="true"></span>
+     </button>
+     <span
+      class={[OAuth2Scopes.Identify, OAuth2Scopes.Guilds].includes(scope.scope)
+       ? 'flex-1 min-w-0 font-500 opacity-45'
+       : 'flex-1 min-w-0 font-500'}>{scope.name}</span
+     >
 
      <Switch
       checked
       name={scope.scope}
-      title={scope.name}
+      label={scope.name}
       disabled={[OAuth2Scopes.Identify, OAuth2Scopes.Guilds].includes(scope.scope)}
      />
-
-     <div
-      role="tooltip"
-      class="panel-2 pointer-events-none invisible absolute bottom-full left-0 z-10 mb-2 w-72 p-3 text-xs leading-relaxed text-paper-dim opacity-0 transition-opacity duration-120 ease-out group-hover:visible group-hover:opacity-100"
-     >
-      {scope.access}
-     </div>
     </div>
     <p class="mt-1 text-xs text-paper-dim">{scope.use}</p>
+    {#if openScope === scope.scope}
+     <p class="panel-2 mt-2 p-3 text-xs leading-relaxed text-paper-dim">{scope.access}</p>
+    {/if}
    </div>
   {/each}
  </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
  import { fade, fly } from 'svelte/transition';
+ import { prefersReducedMotion } from 'svelte/motion';
 
  interface Props {
   isOpen: boolean;
@@ -53,7 +54,7 @@
  <button
   class="fixed inset-0 bg-black/60 z-50"
   onclick={onClose}
-  transition:fade={{ duration: 180 }}
+  transition:fade={{ duration: prefersReducedMotion.current ? 0 : 180 }}
   aria-label="Close modal"
  ></button>
 
@@ -66,7 +67,7 @@
    aria-modal="true"
    aria-labelledby="shortcuts-modal-title"
    tabindex="-1"
-   transition:fly={{ y: 4, duration: 180 }}
+   transition:fly={{ y: 4, duration: prefersReducedMotion.current ? 0 : 180 }}
   >
    <div class="p-5 border-b border-line flex items-start justify-between gap-4">
     <div>

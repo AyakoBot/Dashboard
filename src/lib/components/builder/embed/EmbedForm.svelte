@@ -116,7 +116,7 @@
    {@render text('authorName', 'Name', 'line', limits.authorName)}
    {@render text('authorUrl', 'Link', 'link')}
   </div>
-  {@render text('authorIcon', 'Icon', 'image')}
+  {@render text('authorIcon', 'Author icon', 'image')}
  </section>
 
  <section class="eb-group" aria-labelledby="{uid}-body">
@@ -144,6 +144,14 @@
       autocomplete="off"
       spellcheck="false"
       value={draft.color}
+      oninput={(e) => {
+       // A valid colour shows at once; the error waits until the field is left.
+       const color = parseColor(e.currentTarget.value);
+       if (color !== null) {
+        draft.color = color;
+        colorError = '';
+       }
+      }}
       onchange={(e) => commitColor(e.currentTarget.value)}
      />
     </div>
@@ -255,7 +263,7 @@
  <section class="eb-group" aria-labelledby="{uid}-footer">
   <h3 id="{uid}-footer" class="section-label">Footer</h3>
   {@render text('footerText', 'Text', 'line', limits.footerText)}
-  {@render text('footerIcon', 'Icon', 'image')}
+  {@render text('footerIcon', 'Footer icon', 'image')}
   <div>
    <label for="{uid}-time" class="font-500 text-paper">Timestamp</label>
    <div class="mt-1.5 flex flex-wrap items-center gap-2">

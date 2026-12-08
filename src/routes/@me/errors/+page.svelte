@@ -11,7 +11,7 @@
    icon: 'i-tabler-coffee',
    title: "I'm a teapot",
    note: 'RFC 2324 April Fools',
-   message: "I'm a teapot - The server refuses to brew coffee because it is, permanently, a teapot."
+   message: "I'm a teapot. The server refuses to brew coffee because it is, permanently, a teapot."
   },
   {
    code: 451,
@@ -19,19 +19,20 @@
    title: 'Unavailable For Legal Reasons',
    note: 'Content censored',
    message:
-    'Unavailable For Legal Reasons - This content has been removed due to legal requirements.'
+    'Unavailable For Legal Reasons. This content has been removed due to legal requirements.'
   },
   {
    code: 502,
    icon: 'i-tabler-server-2',
    title: 'Bad Gateway',
    note: 'Upstream server error',
-   message: 'Bad Gateway - The server received an invalid response from an upstream server.'
+   message: 'Bad Gateway. The server received an invalid response from an upstream server.'
   }
  ];
 
  let customCode = $state('');
  let customMessage = $state('');
+ let codeError = $state('');
 
  const triggerError = (code: number, message?: string) => {
   const params = new URLSearchParams({
@@ -44,32 +45,26 @@
  const triggerCustomError = () => {
   const code = parseInt(customCode);
   if (isNaN(code) || code < 100 || code > 599) {
-   alert('Please enter a valid HTTP status code (100-599)');
+   codeError = 'A status code lies between 100 and 599.';
    return;
   }
+  codeError = '';
   triggerError(code, customMessage || undefined);
  };
 </script>
 
 <svelte:head>
- <title>Error Testing · Ayako Dashboard</title>
+ <title>Error pages · Ayako Dashboard</title>
 </svelte:head>
 
-<div class="p-6 lg:p-10">
- <div class="mx-auto max-w-4xl space-y-10">
+<div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
+ <div class="max-w-4xl space-y-10">
   <header>
-   <p class="font-mono text-xs uppercase tracking-wide text-accent">DEV · ERROR TESTING</p>
-   <h1 class="font-display text-2xl font-700 tracking-tight text-paper mt-1">Error Page Testing</h1>
-   <p class="text-paper-dim mt-2 max-w-prose">
-    Click any error code to trigger and view its error page. This is only visible to developers.
+   <p class="section-label">Developer · Error pages</p>
+   <h1 class="mt-2 font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">Error pages</h1>
+   <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">
+    Each code opens its error page.
    </p>
-   <div class="mt-4 flex items-start gap-2 rounded-md border border-warning/30 bg-warning/15 px-4 py-3">
-    <span class="i-tabler-alert-triangle text-warning mt-0.5 shrink-0" aria-hidden="true"></span>
-    <p class="text-sm text-paper">
-     Warning: clicking these buttons will trigger actual error pages and navigate away from this
-     page.
-    </p>
-   </div>
   </header>
 
   <section>
@@ -108,7 +103,13 @@
        min="100"
        max="599"
        class="input-base"
+       aria-invalid={!!codeError}
+       aria-describedby={codeError ? 'custom-code-error' : undefined}
+       oninput={() => (codeError = '')}
       />
+      {#if codeError}
+       <p id="custom-code-error" class="mt-2 text-sm text-danger" role="alert">{codeError}</p>
+      {/if}
      </div>
      <div>
       <label for="custom-message" class="mb-2 block text-sm font-500 text-paper-dim">

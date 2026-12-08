@@ -150,6 +150,8 @@
    </div>
   </header>
 
+  <!-- With no reminders only the empty state shows: stats, search and filters would be dead controls. -->
+  {#if reminders.length > 0}
   <section class="flex flex-wrap gap-x-10 gap-y-3" aria-label="Reminder summary">
    <div>
     <p class="section-label">Total</p>
@@ -164,12 +166,14 @@
     <p class="mt-1 font-mono text-lg text-paper">{nextReminderLabel()}</p>
    </div>
   </section>
+  {/if}
 
   <section class="space-y-3">
+   {#if reminders.length > 0}
    <div class="relative">
     <input
      type="text"
-     class="input-base pl-9 pr-9 text-sm"
+     class="search input-base pl-9 pr-9 text-sm"
      placeholder="Search reminders by note"
      bind:value={searchQuery}
     />
@@ -210,6 +214,7 @@
      ? ''
      : 's'}
    </p>
+   {/if}
 
    {#if filteredReminders.length === 0}
     {#if reminders.length === 0}
@@ -345,3 +350,13 @@
   </form>
  </Modal>
 {/if}
+
+<style>
+ /* 16px stops the focus zoom on iOS; 44px is the touch target. */
+ @media (pointer: coarse) {
+  .search {
+   font-size: 16px;
+   min-height: 44px;
+  }
+ }
+</style>

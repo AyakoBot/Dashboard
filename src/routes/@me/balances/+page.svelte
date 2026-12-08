@@ -36,7 +36,7 @@
          {(g?.name ?? '?').slice(0, 2).toUpperCase()}
         </div>
        {/if}
-       <p class="truncate text-sm font-500 text-paper">{g?.name ?? row.guildId}</p>
+       <p class="break-words lg:truncate text-sm font-500 text-paper">{g?.name ?? row.guildId}</p>
       </div>
       <p class="shrink-0 font-mono text-sm text-paper">{row.balance.toLocaleString()}</p>
      </div>

@@ -10,7 +10,9 @@ const makeRequest = async <
   path: P;
  } & Record<string, unknown>,
  replaceArgs: Record<EndpointArgMap[P], string> & { query?: string },
- fetchFn: typeof fetch
+ fetchFn: typeof fetch,
+ /** Told the status of an answer that was not ok, for callers that tell "unknown" from "no answer". */
+ onStatus?: (status: number) => void
 ): Promise<EndpointMap[M][P] | null> => {
  const started = performance.now();
  const r = await fetchFn(PUBLIC_FORWARD, {
@@ -40,6 +42,7 @@ const makeRequest = async <
   return JSON.parse(text) as EndpointMap[M][P] | null;
  }
 
+ onStatus?.(r.status);
  const e = new Error(text);
  e.cause = `${body.method} ${body.path}`;
  console.log(e.cause, e.message);

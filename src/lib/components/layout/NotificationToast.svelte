@@ -38,9 +38,9 @@
  });
 </script>
 
-<!-- Notification Container -->
+<!-- Notification Container: below lg it keeps both screen edges clear and sits above the Views tab bar. -->
 <div
- class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none max-w-md"
+ class="fixed left-4 right-4 bottom-16 sm:left-auto lg:bottom-4 z-50 space-y-2 pointer-events-none max-w-md"
  role="region"
  aria-label="Notifications"
  aria-live="polite"
@@ -53,7 +53,7 @@
    aria-live={notification.type === 'error' ? 'assertive' : 'polite'}
    in:slipIn
    out:fly={{ y: 4, duration: prefersReducedMotion.current ? 0 : 180 }}
-   animate:flip={{ duration: 200 }}
+   animate:flip={{ duration: prefersReducedMotion.current ? 0 : 200 }}
   >
    <div class="flex items-start gap-3">
     <!-- Icon -->

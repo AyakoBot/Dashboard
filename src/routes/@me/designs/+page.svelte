@@ -356,7 +356,7 @@
      <li>
       <a
        href={`#${item.id}`}
-       class="font-mono text-sm text-paper-dim hover:text-accent transition-colors duration-120 focus-ring rounded-sm"
+       class="inline-flex items-center font-mono text-sm text-paper-dim hover:text-accent transition-colors duration-120 focus-ring rounded-sm"
       >
        {item.label}
       </a>

@@ -101,11 +101,7 @@ export const shortcuts: KeyboardShortcuts = {
   action: () => {},
   category: 'Help'
  },
- '/': {
-  description: 'Focus search',
-  action: () => {},
-  category: 'Navigation'
- },
+ // No '/' here: FeatureSidebar focuses its filter itself, and a no-op entry would swallow the key.
  'g h': {
   description: 'Go to home',
   action: () => {},

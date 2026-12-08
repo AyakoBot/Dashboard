@@ -82,6 +82,16 @@
  --un-translate-z: 0;
 }
 
+/*
+ * Inside the reset layer eric-meyer's `div, span, … { border: 0 }` outranks tailwind's
+ * `* { border-style: solid }`, so a bare `border-t` drew nothing. Widths stay 0 from the resets.
+ */
+*,
+::before,
+::after {
+ border-style: solid;
+}
+
 html {
  -webkit-font-smoothing: antialiased;
  -moz-osx-font-smoothing: grayscale;
@@ -308,6 +318,78 @@ h3 {
   opacity: 0.95;
   transform: rotate(-6deg) scale(1);
  }
+}
+
+/*
+ * Cookie notice and preferences (FreePrivacyPolicy, injected at runtime in a varying order). Every
+ * override starts with `html` so it wins on specificity; `!important` only where the vendor uses it.
+ */
+@media (max-width: 320px), (max-height: 480px) {
+ /* The vendor squeezes the notice into a 200px box and scrolls it to the focused button */
+ html .freeprivacypolicy-com---nb-interstitial {
+  inset: auto 0 0 0;
+  height: auto;
+  max-height: 100%;
+ }
+}
+html .freeprivacypolicy-com---palette-dark.freeprivacypolicy-com---nb,
+html .freeprivacypolicy-com---palette-dark :is(.cc-pc-container, .cc-pc-head, .cc-cp-foot) {
+ background: var(--plate-1);
+ color: var(--paper);
+ border-color: var(--line);
+}
+html .freeprivacypolicy-com---palette-dark :is(.cc-cp-body, .cc-cp-body-content, .cc-cp-body-tabs-item[active='true']) {
+ background: var(--plate-0) !important;
+ color: var(--paper);
+}
+html
+ .freeprivacypolicy-com---palette-dark
+ :is(.cc-nb-title, .cc-nb-text, .cc-nb-text a, .cc-pc-head-title-headline, .cc-pc-head-close, .cc-cp-body-content-entry-title, .cc-cp-body-content-entry-text, .cc-cp-body-content-entry a, .cc-cp-body-tabs-item[active='true'] button) {
+ color: var(--paper);
+}
+html .freeprivacypolicy-com---palette-dark :is(.cc-pc-head-title-text, .cc-cp-foot-byline, .cc-cp-foot-byline a) {
+ color: var(--paper-dim);
+}
+html .freeprivacypolicy-com---palette-dark .cc-cp-body-tabs,
+html .freeprivacypolicy-com---palette-dark .cc-cp-body-tabs-item {
+ background: var(--plate-2);
+ border-color: var(--line);
+}
+html .freeprivacypolicy-com---palette-dark :is(.cc-cp-body-tabs, .cc-cp-body-tabs-item-link, .cc-cp-body-tabs-item-link:hover) {
+ color: var(--paper-dim);
+}
+html .freeprivacypolicy-com---palette-dark :is(.cc-nb-okagree, .cc-nb-reject, .cc-cp-foot-save) {
+ background: var(--accent);
+ color: var(--plate-0);
+ border-radius: 0.35rem 1rem;
+}
+html .freeprivacypolicy-com---palette-dark .cc-nb-changep {
+ background: var(--plate-3);
+ color: var(--paper);
+ border-radius: 0.35rem 1rem;
+}
+html .freeprivacypolicy-com---palette-dark .cc-pc-head-lang select {
+ background-color: var(--plate-2);
+ color: var(--paper);
+ border: 1px solid var(--line-strong);
+ border-radius: 0.35rem 0.8rem;
+}
+/* The vendor's coloured focus rings show on every open (it focuses a button); an accent
+   :focus-visible outline replaces them, since the vendor reset removes the global one */
+html
+ .freeprivacypolicy-com---palette-dark
+ :is(.cc-nb-okagree, .cc-nb-reject, .cc-nb-changep, .cc-cp-foot-save, .cc-cp-body-tabs-item-link, .cc-pc-head-lang select, .cc-nb-text a, .cc-cp-body-content-entry a, .cc-cp-foot-byline a):focus {
+ box-shadow: none;
+}
+html .freeprivacypolicy-com---reset :focus-visible {
+ outline: 2px solid var(--accent);
+ outline-offset: 2px;
+}
+html .freeprivacypolicy-com---palette-dark .cc-pc-head-close:is(:active, :focus) {
+ border-color: transparent;
+}
+html .freeprivacypolicy-com---pc-dialog input[type='checkbox'].cc-custom-checkbox:checked + label::before {
+ background: var(--accent);
 }
 
 /* High contrast support */

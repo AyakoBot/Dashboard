@@ -4,7 +4,8 @@
   * On small screens one of the three is shown at a time, switched by the bottom tabs.
   * A server without Ayako has no features and no chat, so its page gets the whole plate.
   */
- import { afterNavigate, invalidateAll } from '$app/navigation';
+ import { afterNavigate, beforeNavigate, invalidateAll, pushState, replaceState } from '$app/navigation';
+ import { page } from '$app/state';
  import ChatSheet from '$lib/components/chat/ChatSheet.svelte';
  import type { ChatItem } from '$lib/components/chat/types.js';
  import type { AssistantItems } from '$lib/scripts/index.js';
@@ -12,7 +13,7 @@
  import { dropLivePlugins, pluginsOf } from '$lib/stores/livePlugins.svelte.js';
  import { getGuildIconUrl } from '$lib/utils/discord.js';
  import { trackServerVisit } from '$lib/utils/serverTracking.js';
- import type { Snippet } from 'svelte';
+ import { tick, type Snippet } from 'svelte';
  import type { LayoutData } from './$types';
 
  const { children, data }: { children: Snippet; data: LayoutData } = $props();
@@ -27,15 +28,55 @@
  const baseURL = $derived(`/guilds/${data.guild.id}`);
 
  type View = 'main' | 'chat' | 'features';
+ // Chat and Features are shallow history entries over the page, so Back returns to it.
+ // Kept apart from page.state, which invalidateAll() empties without a navigation.
  let view = $state<View>('main');
+ const syncView = () => (view = page.state.view ?? 'main');
  const tabs: { id: View; label: string }[] = [
   { id: 'main', label: 'Server' },
   { id: 'chat', label: 'Chat' },
   { id: 'features', label: 'Features' }
  ];
 
- // Following a link from the feature list shows the page it opened.
- afterNavigate(() => (view = 'main'));
+ const panes: Partial<Record<View, HTMLElement>> = {};
+ let focusPane = false;
+
+ const show = (id: View) => {
+  if (id === view) return;
+  const from = view;
+  focusPane = true;
+  view = id;
+  if (id === 'main') history.back();
+  else if (from === 'main') pushState('', { view: id });
+  else replaceState('', { view: id });
+ };
+
+ // A tab moves focus into the view it opened.
+ $effect(() => {
+  const pane = panes[view];
+  if (!focusPane || !pane) return;
+  focusPane = false;
+  void tick().then(() => pane.focus({ preventScroll: true }));
+ });
+
+ // Where the Server pane stood on each page, for Back and Forward.
+ const offsets = new Map<string, number>();
+ beforeNavigate(({ from }) => {
+  if (from && panes.main) offsets.set(from.url.href, panes.main.scrollTop);
+ });
+
+ // A new page opens at its top; Back and Forward keep where the reader was.
+ afterNavigate(({ type, from, to }) => {
+  // After a reload the entry still carries a view SvelteKit does not apply; drop it so Back from a new tab
+  // lands on Server. Deferred: the router only counts as started once the enter callbacks have run.
+  if (type === 'enter' && history.state?.['sveltekit:states']?.view) setTimeout(() => replaceState('', {}));
+  syncView();
+  if (type !== 'enter' && to && from?.url.pathname !== to.url.pathname) {
+   const top = type === 'popstate' ? (offsets.get(to.url.href) ?? 0) : 0;
+   // After the tick: a hidden pane (Features was open) cannot be scrolled.
+   void tick().then(() => panes.main?.scrollTo(0, top));
+  }
+ });
 
  $effect(() => {
   trackServerVisit(data.guild.id, data.guild.name, getGuildIconUrl(data.guild.id, data.guild.icon));
@@ -101,6 +142,9 @@
  };
 </script>
 
+<!-- Deferred: SvelteKit sets page.state for a shallow Back in its own, later listener. -->
+<svelte:window onpopstate={() => setTimeout(syncView)} />
+
 {#if !data.guild.hasBot}
  <section class="h-full min-h-0 overflow-y-auto" aria-label="Server">
   {@render children()}
@@ -108,13 +152,22 @@
 {:else}
 <div class="guild h-full min-h-0 flex flex-col">
  <div class="flex-1 min-h-0 flex" data-view={view}>
-  <div class="pane features lg:w-56 shrink-0 min-h-0">
+  <div class="pane features lg:w-56 shrink-0 min-h-0" tabindex="-1" bind:this={panes.features}>
    <FeatureSidebar guild={data.guild} plugins={pluginsOf(data.guild.id, data.plugins)} {baseURL} />
   </div>
-  <section class="pane main flex-1 min-w-0 min-h-0 overflow-y-auto relative" aria-label="Server">
+  <section
+   class="pane main flex-1 min-w-0 min-h-0 overflow-y-auto relative"
+   aria-label="Server"
+   tabindex="-1"
+   bind:this={panes.main}
+  >
    {@render children()}
   </section>
-  <div class="pane chat lg:w-[26rem] xl:w-[28rem] shrink-0 min-h-0 relative z-2">
+  <div
+   class="pane chat lg:w-[20rem] xl:w-[28rem] shrink-0 min-w-0 min-h-0 relative z-2"
+   tabindex="-1"
+   bind:this={panes.chat}
+  >
    <!-- A fresh sheet per server, so a draft never carries over to another server. -->
    {#key data.guild.id}
     <ChatSheet
@@ -139,7 +192,7 @@
     type="button"
     class="viewtab min-h-12 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-paper-faint aria-[current=true]:text-paper focus-ring"
     aria-current={view === tab.id}
-    onclick={() => (view = tab.id)}
+    onclick={() => show(tab.id)}
    >
     {tab.label}
    </button>
@@ -149,8 +202,20 @@
 {/if}
 
 <style>
- .viewtab[aria-current='true'] {
-  box-shadow: inset 0 2px 0 var(--accent);
+ /* The current line is drawn apart from box-shadow, which carries the focus ring. */
+ .viewtab {
+  position: relative;
+  overflow-wrap: normal;
+ }
+ .viewtab[aria-current='true']::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--accent);
+ }
+ .pane:focus {
+  outline: none;
  }
  @media (max-width: 1023px) {
   .pane {
@@ -165,6 +230,20 @@
   }
   .features {
    overflow-y: auto;
+  }
+  /* The keyboard is up: the transcript or form gets the height of the tabs. */
+  .guild:has(:global(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit']), textarea, [contenteditable='true']):focus)) nav {
+   display: none;
+  }
+ }
+ @media (max-width: 359px) {
+  .viewtab {
+   letter-spacing: 0.04em;
+  }
+ }
+ @media (max-width: 1023px) and (max-height: 480px) {
+  .viewtab {
+   min-height: 2.5rem;
   }
  }
 </style>

@@ -1,5 +1,6 @@
 <script lang="ts">
  import type { RChannel, RRole, RUser } from '@ayako/utility';
+ import clsx from 'clsx';
 
  type Option = string | RRole | RChannel | RUser;
 
@@ -57,86 +58,69 @@
   }
   return str;
  };
+
+ const name = (option: Option): string =>
+  typeof option === 'string'
+   ? getDisplayString(option)
+   : isUser(option)
+    ? option.global_name || option.username
+    : option.name;
 </script>
 
 {#if single}
+ <!-- The chosen value is part of the box: a tap on it falls through to the box and opens the list. -->
+ <span class="text-paper">{name(opt)}</span>
+{:else}
+ <!-- A chip is part of the box too; only its x removes it. -->
  <div
-  class="relative w-full"
-  onclick={() => optionClick(opt)}
-  onkeydown={(e) => (e.key === 'Enter' ? optionClick(opt) : undefined)}
-  role="button"
-  tabindex="0"
-  aria-label="Toggle Select"
+  class={clsx(
+   'flex flex-row items-center gap-1.5 rounded-sm border border-line px-1.5 py-0.5 text-xs text-paper cursor-pointer',
+   !isRole(opt) && 'bg-plate-3 transition-colors duration-120 hover:bg-plate-4'
+  )}
+  style:background={isRole(opt) ? getRoleBackground(opt) : undefined}
  >
-  {#if typeof opt === 'string'}
-   <span class="text-paper">{getDisplayString(opt)}</span>
-  {:else if isRole(opt)}
-   <span class="text-paper">{opt.name}</span>
+  {#if isRole(opt)}
+   {#if opt.icon_url}
+    <img src={opt.icon_url} alt="" class="w-4 h-4 rounded-full" onerror={handleError} />
+   {:else if opt.unicode_emoji}
+    <span>{opt.unicode_emoji}</span>
+   {/if}
   {:else if isChannel(opt)}
-   <span class="text-paper">{opt.name}</span>
+   <span class="{getChannelIcon(opt)} text-paper-dim" aria-hidden="true"></span>
   {:else if isUser(opt)}
-   <span class="text-paper">{opt.global_name || opt.username}</span>
+   <img
+    src={replaceImage || opt.avatar_url || '/images/member.webp'}
+    alt=""
+    class="w-4 h-4 rounded-full"
+    onerror={handleError}
+   />
   {/if}
- </div>
-{:else if typeof opt === 'string'}
- <div
-  class="focus-ring flex flex-row items-center gap-1.5 rounded-sm bg-plate-3 border border-line px-1.5 py-0.5 text-xs text-paper cursor-pointer transition-colors duration-120 hover:bg-plate-4"
-  onclick={() => optionClick(opt)}
-  onkeydown={(e) => (e.key === 'Enter' ? optionClick(opt) : undefined)}
-  role="button"
-  tabindex="0"
-  aria-label="Remove {getDisplayString(opt)}"
- >
-  <span class="truncate max-w-[200px]">{getDisplayString(opt)}</span>
-  <span class="i-tabler-x block pointer-events-none select-none" aria-hidden="true"></span>
- </div>
-{:else if isRole(opt)}
- <div
-  class="focus-ring flex flex-row items-center gap-1.5 rounded-sm border border-line px-1.5 py-0.5 text-xs text-paper cursor-pointer"
-  style:background={getRoleBackground(opt)}
-  onclick={() => optionClick(opt)}
-  onkeydown={(e) => (e.key === 'Enter' ? optionClick(opt) : undefined)}
-  role="button"
-  tabindex="0"
-  aria-label="Remove {opt.name}"
- >
-  {#if opt.icon_url}
-   <img src={opt.icon_url} alt="" class="w-4 h-4 rounded-full" onerror={handleError} />
-  {:else if opt.unicode_emoji}
-   <span>{opt.unicode_emoji}</span>
-  {/if}
-  <span class="truncate max-w-[200px]">{opt.name}</span>
-  <span class="i-tabler-x block pointer-events-none select-none" aria-hidden="true"></span>
- </div>
-{:else if isChannel(opt)}
- <div
-  class="focus-ring flex flex-row items-center gap-1.5 rounded-sm bg-plate-3 border border-line px-1.5 py-0.5 text-xs text-paper cursor-pointer transition-colors duration-120 hover:bg-plate-4"
-  onclick={() => optionClick(opt)}
-  onkeydown={(e) => (e.key === 'Enter' ? optionClick(opt) : undefined)}
-  role="button"
-  tabindex="0"
-  aria-label="Remove {opt.name}"
- >
-  <span class="{getChannelIcon(opt)} text-paper-dim" aria-hidden="true"></span>
-  <span class="truncate max-w-[200px]">{opt.name}</span>
-  <span class="i-tabler-x block pointer-events-none select-none" aria-hidden="true"></span>
- </div>
-{:else if isUser(opt)}
- <div
-  class="focus-ring flex flex-row items-center gap-1.5 rounded-sm bg-plate-3 border border-line px-1.5 py-0.5 text-xs text-paper cursor-pointer transition-colors duration-120 hover:bg-plate-4"
-  onclick={() => optionClick(opt)}
-  onkeydown={(e) => (e.key === 'Enter' ? optionClick(opt) : undefined)}
-  role="button"
-  tabindex="0"
-  aria-label="Remove {opt.global_name || opt.username}"
- >
-  <img
-   src={replaceImage || opt.avatar_url || '/images/member.webp'}
-   alt=""
-   class="w-4 h-4 rounded-full"
-   onerror={handleError}
-  />
-  <span class="truncate max-w-[200px]">{opt.global_name || opt.username}</span>
-  <span class="i-tabler-x block pointer-events-none select-none" aria-hidden="true"></span>
+  <span class="truncate max-w-[200px]">{name(opt)}</span>
+  <button
+   type="button"
+   class="chip-x focus-ring flex items-center justify-center rounded-sm text-paper-dim hover:text-paper"
+   aria-label="Remove {name(opt)}"
+   onclick={() => optionClick(opt)}
+  >
+   <span class="i-tabler-x block pointer-events-none select-none" aria-hidden="true"></span>
+  </button>
  </div>
 {/if}
+
+<style>
+ .chip-x {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+ }
+
+ /* A finger-sized remove target that leaves the chip's size alone; desktop keeps its density. */
+ @media (pointer: coarse) {
+  .chip-x {
+   width: 2.5rem;
+   height: 2.5rem;
+   margin: -0.625rem -0.375rem -0.625rem -0.5rem;
+  }
+ }
+</style>

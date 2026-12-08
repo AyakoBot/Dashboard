@@ -24,6 +24,7 @@
  import PluginField from '$lib/components/guild/PluginField.svelte';
  import type { GETGuildPlugin } from '$lib/scripts/index.js';
  import { noteEdited } from '$lib/stores/recentFeatures.svelte.js';
+ import { tick } from 'svelte';
  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
  import type { PageData } from './$types';
 
@@ -94,6 +95,7 @@
 
  // ---- entries: one request at a time, so a double click cannot add two
  let busy = $state(false);
+ let entryFields = $state<HTMLElement | null>(null);
  let entryError = $state('');
  let confirming = $state<string | null>(null);
  const lateNote = 'No answer in time. The list now shows what is stored.';
@@ -121,7 +123,13 @@
    return;
   }
   noteEdited(data.guildId, setting);
-  if (created.body) select(created.body.rowId);
+  if (!created.body) return;
+  select(created.body.rowId);
+  // The new entry's first field (its name) is the next thing to fill in.
+  await tick();
+  const first = entryFields?.querySelector<HTMLElement>('input, textarea, select');
+  first?.scrollIntoView({ block: 'center' });
+  first?.focus({ preventScroll: true });
  };
 
  const deleteEntry = async (id: string) => {
@@ -224,7 +232,7 @@
     href={modeHref(null)}
     data-sveltekit-noscroll
     aria-current={sendMode ? undefined : 'page'}
-    class="px-3 py-1.5 rounded-sm text-sm font-500 text-paper-dim hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
+    class="flex items-center px-3 py-1.5 rounded-sm text-sm font-500 text-paper-dim hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
    >
     Saved designs
    </a>
@@ -232,7 +240,7 @@
     href={modeHref('send')}
     data-sveltekit-noscroll
     aria-current={sendMode ? 'page' : undefined}
-    class="px-3 py-1.5 rounded-sm text-sm font-500 text-paper-dim hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
+    class="flex items-center px-3 py-1.5 rounded-sm text-sm font-500 text-paper-dim hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
    >
     Send a message
    </a>
@@ -250,7 +258,7 @@
         class="px-3.5 py-1.5 rounded-[0.35rem_1rem_0.35rem_1rem] border border-line text-sm text-paper-dim hover:bg-plate-3 hover:text-paper aria-[selected=true]:bg-plate-3 aria-[selected=true]:text-paper aria-[selected=true]:border-line-strong focus-ring"
         onclick={() => select(r.id)}
        >
-        {r.label}{#if dirtyIds.has(r.id)}<span class="text-warning"> · not saved</span>{/if}
+        {r.label}{#if dirtyIds.has(r.id)}{' '}<span class="text-warning">· not saved</span>{/if}
        </button>
       {/each}
      </div>
@@ -299,7 +307,7 @@
    {#if entryError}<p class="mt-2 text-sm text-danger" role="alert">{entryError}</p>{/if}
 
    {#if row}
-    <div class="mt-8">
+    <div class="mt-8" bind:this={entryFields}>
      {#each schema.groups as group (group.id)}
       {#each group.fields as field (field.column)}
        {#if row.hidden[field.column] === undefined}

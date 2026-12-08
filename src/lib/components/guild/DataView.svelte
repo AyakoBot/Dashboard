@@ -38,6 +38,8 @@
  const path = $derived(viewPath(guildId, view.name, view.query));
  let loaded = $state<Loaded | null>(null);
  let error = $state('');
+ // 409: the feature is switched off, an ordinary state and no failure.
+ let off = $state(false);
  // Plain bookkeeping, nothing renders from these two.
  let shownPath = '';
  let turn = 0;
@@ -55,6 +57,7 @@
   void callApi<Loaded>('GET', asked).then((res) => {
    if (mine !== turn) return;
    error = res.ok ? '' : res.message;
+   off = !res.ok && res.status === 409;
    if (res.ok) loaded = res.body;
   });
  });
@@ -98,7 +101,9 @@
 
 <div class="mt-5">
  <h3 class="section-label">{view.label}</h3>
- {#if error}
+ {#if error && off}
+  <p class="mt-2 text-sm text-paper-dim">{error}</p>
+ {:else if error}
   <p class="mt-2 text-sm text-danger" role="alert">{error}</p>
  {:else if !loaded}
   <p class="mt-2 text-sm text-paper-faint">Loading</p>

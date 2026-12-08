@@ -4,7 +4,6 @@
  import Badge from '$lib/components/generic/Badge.svelte';
  import Timestamp from '$lib/components/generic/Timestamp.svelte';
  import makeRequest from '$lib/scripts/util/makeRequest';
- import { onMount } from 'svelte';
 
  // The v3 route names the time usedAt; the route it replaces says timestamp.
  type GETUses = { usedAt?: number; timestamp?: number }[];
@@ -27,7 +26,7 @@
   );
  };
 
- onMount(fetchUsage);
+ // afterNavigate also runs on mount, so this is the one fetch per opened link.
  afterNavigate(fetchUsage);
 
  const shortLink = $derived(page.params?.id ? `https://wzxy.org/${page.params.id}` : '');

@@ -275,12 +275,13 @@
     <div class="panel grid gap-x-8 px-4 py-2 sm:grid-cols-2 xl:grid-cols-3">
      {#each shown as command (command.name)}
       <div class="flex min-w-0 items-center justify-between gap-3 py-1.5">
-       <p class="min-w-0 truncate text-sm">
+       <!-- The row's text labels the switch, so tapping the name toggles it too. -->
+       <label for={command.name} class="min-w-0 cursor-pointer break-words text-sm">
         <span class="font-600 text-paper">{command.name}</span>
         {#if command.aliases.length}
          <span class="ml-1.5 font-mono text-xs text-paper-faint">{command.aliases.join(', ')}</span>
         {/if}
-       </p>
+       </label>
        <Switch
         name={command.name}
         size="sm"

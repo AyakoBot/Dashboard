@@ -267,10 +267,11 @@
   {#if blocked}<p class="mb-1.5 text-sm text-warning">{blocked}</p>{/if}
 
   {#if result?.kind === 'ok'}
-   <p class="mb-1.5 text-sm text-success">
+   <p class="sp-sent mb-1.5 text-sm text-success">
     Done.
     {#if sentLink}
-     <a class="link-quiet" href={sentLink} target="_blank" rel="noreferrer"
+     <!-- inline-flex lets the touch minimum height apply, so a low tap misses Send. -->
+     <a class="link-quiet inline-flex items-center" href={sentLink} target="_blank" rel="noreferrer"
       >Open the message in Discord</a
      >
     {/if}
@@ -303,3 +304,11 @@
   Sending from here does not fill in placeholders, so {'{{user}}'} arrives as typed.
  </p>
 </section>
+
+<style>
+ @media (pointer: coarse) {
+  .sp-sent {
+   margin-bottom: 1rem;
+  }
+ }
+</style>
