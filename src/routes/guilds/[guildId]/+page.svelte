@@ -10,13 +10,14 @@
  import Sprig from '$lib/components/design/Sprig.svelte';
  import NotJoined from '$lib/components/guild/NotJoined.svelte';
  import type { GuildBot } from '$lib/scripts/v3.js';
+ import { pluginsOf } from '$lib/stores/livePlugins.svelte.js';
  import { pluginState } from '$lib/utils/settingsNav.js';
  import type { PageData } from './$types';
 
  const { data }: { data: PageData } = $props();
  const guild = $derived(data.guild);
  const baseURL = $derived(`/guilds/${guild.id}`);
- const plugins = $derived(data.plugins ?? []);
+ const plugins = $derived(pluginsOf(data.guild.id, data.plugins) ?? []);
  const running = $derived(plugins.filter((p) => pluginState(p) === 'grown'));
  const switchedOff = $derived(plugins.filter((p) => pluginState(p) === 'out' && p.rows > 0));
  const notSetUp = $derived(plugins.filter((p) => pluginState(p) === 'out' && p.rows === 0));

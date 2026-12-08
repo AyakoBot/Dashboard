@@ -14,7 +14,7 @@
       ? RRole
       : string;
 
- const {
+ let {
   type = 'string' as TSelectMenuType,
   class: className,
   options,
@@ -48,6 +48,9 @@
  let element: HTMLElement | null = $state(null);
  let expanded = $state(false);
  let selectSearch = $state('');
+ // The option the arrow keys are on, shared with the list so the search field can name it.
+ let active = $state(0);
+ let list = $state<{ key: (e: KeyboardEvent) => void } | null>(null);
  let typingDebounce: ReturnType<typeof setTimeout> | null = null;
 
  const update = () => {
@@ -64,33 +67,26 @@
   return selectedOptions.some((s) => typeof s !== 'string' && (s as any).id === optId);
  };
 
+ // The selection is replaced, never changed in place: a parent that passes it without binding
+ // hands over a plain array, and a change inside one would not show.
  const optionClick = (opt: string | RUser | RChannel | RRole) => {
   if (opt === 'Clear selection') {
-   selectedOptions.splice(0, selectedOptions.length);
-
-   update();
-   if (single) expanded = false;
-
-   return;
-  }
-
-  if (single) {
-   selectedOptions.splice(0, selectedOptions.length, opt as TOption);
+   selectedOptions = [];
+  } else if (single) {
+   selectedOptions = [opt as TOption];
    selectSearch = '';
+  } else if (isSelected(opt)) {
+   selectedOptions = selectedOptions.filter((s) =>
+    typeof opt === 'string' ? s !== opt : typeof s === 'string' || (s as any).id !== (opt as any).id
+   );
   } else {
-   if (isSelected(opt)) {
-    const index = selectedOptions.findIndex((s) => {
-     if (typeof opt === 'string') return s === opt;
-     return typeof s !== 'string' && (s as any).id === (opt as any).id;
-    });
-    if (index !== -1) selectedOptions.splice(index, 1);
-   } else {
-    selectedOptions.push(opt as TOption);
-   }
+   selectedOptions = [...selectedOptions, opt as TOption];
   }
 
-  update();
+  // One pick is final: the list closes and the pick is reported at once. A selection of
+  // several is reported when its list closes.
   if (single) expanded = false;
+  update();
  };
 
  const collapseKeys = ['Escape', 'Tab', 'Enter'];
@@ -99,7 +95,10 @@
   e: (MouseEvent | KeyboardEvent) & { currentTarget: (EventTarget & Window) | HTMLDivElement }
  ) => {
   if ('key' in e && !collapseKeys.includes(e.key)) return;
-  if (findInParents(e.target as HTMLElement, id)) return;
+  // Inside, a click and Enter belong to the selector itself. Escape and Tab close it from
+  // anywhere.
+  const leaving = 'key' in e && e.key !== 'Enter';
+  if (findInParents(e.target as HTMLElement, id) && !(leaving && expanded)) return;
   expanded = false;
   update();
  };
@@ -123,8 +122,16 @@
   tabindex={searchable ? 0 : -1}
  />
  {#if searchable}
+  <!-- The whole box reads as one input, so a click on its padding or beside a chosen entry
+       lands in the search field too. Keyboard users reach that field directly. -->
   <div
-   class="input-base relative flex flex-row flex-wrap items-center gap-1 pr-8 focus-within:border-accent focus-within:ring-1 focus-within:ring-accent"
+   class="input-base relative flex cursor-text flex-row flex-wrap items-center gap-1 pr-8 focus-within:border-accent focus-within:ring-1 focus-within:ring-accent"
+   role="presentation"
+   onclick={(e) => {
+    if (e.target !== e.currentTarget) return;
+    element?.focus();
+    labelClick(true);
+   }}
   >
    {#if selectedOptions.length}
     <div class="flex flex-row flex-wrap gap-1 items-center">
@@ -140,7 +147,13 @@
     onclick={() => labelClick(true)}
     oninput={() => (expanded = true)}
     onkeydown={(e) => {
-     if (e.key === 'Enter') {
+     // The search field keeps the focus, so it passes the keys that move through the list on.
+     if (expanded && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
+      list?.key(e);
+      return;
+     }
+     if (e.key === 'Enter' || e.key === 'ArrowDown') {
+      e.preventDefault();
       labelClick(true);
       return;
      }
@@ -153,11 +166,13 @@
     }}
     role="combobox"
     tabindex="0"
-    class="flex-1 min-w-16 cursor-pointer bg-transparent border-none p-0 text-left text-paper placeholder:text-paper-faint focus:outline-none"
+    class="flex-1 min-w-16 cursor-text bg-transparent border-none p-0 text-left text-paper placeholder:text-paper-faint focus:outline-none"
     aria-label={label}
     aria-expanded={expanded}
     aria-haspopup="listbox"
     aria-controls={listboxId}
+    aria-activedescendant={expanded ? `option-${active}` : undefined}
+    autocomplete="off"
     placeholder={label}
     {id}
    />
@@ -192,7 +207,19 @@
  {/if}
 
  <div class="relative z-50 w-full">
-  <Options {expanded} {options} {single} {required} {selectedOptions} {optionClick} {selectSearch} {listboxId} />
+  <Options
+   bind:this={list}
+   bind:activeIndex={active}
+   focusList={!searchable}
+   {expanded}
+   {options}
+   {single}
+   {required}
+   {selectedOptions}
+   {optionClick}
+   {selectSearch}
+   {listboxId}
+  />
  </div>
 
  {#if required && !selectedOptions.length}

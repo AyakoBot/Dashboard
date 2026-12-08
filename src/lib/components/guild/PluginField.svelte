@@ -211,7 +211,7 @@
 
  <div class="mt-2 max-w-lg">
   {#if kind === 'boolean'}
-   <Switch name={id} title={field.label} checked={value === true} onchange={(checked) => onsave(checked)} />
+   <Switch name={id} label={field.label} checked={value === true} onchange={(checked) => onsave(checked)} />
   {:else if kind === 'string'}
    {#if field.multiline}
     <textarea {id} class="input-base min-h-24" value={draft} oninput={(e) => (draft = e.currentTarget.value)} onchange={commitText}></textarea>

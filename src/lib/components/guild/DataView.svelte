@@ -9,8 +9,20 @@
  import OrderedList from './OrderedList.svelte';
  import { callApi, viewPath } from './pluginApi.js';
 
- const { guildId, view, roles, channels }: { guildId: string; view: RowView; roles: RRole[]; channels: RChannel[] } =
-  $props();
+ const {
+  guildId,
+  view,
+  roles,
+  channels,
+  stamp = ''
+ }: {
+  guildId: string;
+  view: RowView;
+  roles: RRole[];
+  channels: RChannel[];
+  /** Changes whenever the entry's settings do, so the view is read again after a save. */
+  stamp?: string;
+ } = $props();
 
  type Entry = { userId: string; name: string | null; avatarUrl: string | null; value: number; note?: string };
  type Loaded = {
@@ -26,14 +38,24 @@
  const path = $derived(viewPath(guildId, view.name, view.query));
  let loaded = $state<Loaded | null>(null);
  let error = $state('');
+ // Plain bookkeeping, nothing renders from these two.
+ let shownPath = '';
+ let turn = 0;
  $effect(() => {
   const asked = path;
-  loaded = null;
-  error = '';
+  void stamp;
+  const mine = ++turn;
+  // Another view starts empty. The same view, read again after a save, keeps what it shows
+  // until the new answer is in.
+  if (asked !== shownPath) {
+   shownPath = asked;
+   loaded = null;
+   error = '';
+  }
   void callApi<Loaded>('GET', asked).then((res) => {
-   if (asked !== path) return;
+   if (mine !== turn) return;
+   error = res.ok ? '' : res.message;
    if (res.ok) loaded = res.body;
-   else error = res.message;
   });
  });
 

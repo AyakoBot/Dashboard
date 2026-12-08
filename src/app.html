@@ -120,24 +120,9 @@
   <script>
    0;
   </script>
-  <!-- Cookie preferences opener: must live in <body>; an <a> inside <head> breaks head parsing -->
-  <a href="#" id="open_preferences_center" aria-label="Cookie preferences">
-   <img
-    src="/images/Privacy.webp"
-    alt=""
-    height="32"
-    width="32"
-    style="
-     position: fixed;
-     bottom: 8px;
-     right: 8px;
-     background-color: white;
-     padding: 4px;
-     border-radius: 50%;
-     z-index: 9999999;
-    "
-   />
-  </a>
+  <!-- Cookie preferences opener: the consent script binds to this id. It is hidden; the rail and
+       the sign-in page carry the visible entry and click it. Must live in <body>. -->
+  <span id="open_preferences_center" hidden></span>
   <noscript>
    <h1>Please enable JavaScript to view this Website</h1>
   </noscript>

@@ -4,7 +4,7 @@
  import type { RChannel, RRole, RUser } from '@ayako/utility';
  type TOption = RUser | RChannel | RRole | string;
 
- const {
+ let {
   expanded,
   options,
   single,
@@ -12,7 +12,9 @@
   selectedOptions,
   optionClick,
   selectSearch,
-  listboxId
+  listboxId,
+  focusList = true,
+  activeIndex = $bindable(0)
  }: {
   expanded: boolean;
   options: TOption[];
@@ -22,9 +24,11 @@
   optionClick: (opt: TOption) => void;
   selectSearch: string;
   listboxId: string;
+  /** Off where a search field above the list keeps the focus and passes its keys on. */
+  focusList?: boolean;
+  activeIndex?: number;
  } = $props();
 
- let activeIndex = $state(0);
  let listboxElement: HTMLDivElement | null = $state(null);
 
  // Narrows by what an option shows: a role's or channel's name, a string's label (the part
@@ -70,17 +74,19 @@
   }
  };
 
+ /** Key handling for a search field that keeps the focus. */
+ export const key = (e: KeyboardEvent) => handleKeyDown(e);
+
  $effect(() => {
   if (expanded) {
    activeIndex = 0;
-   listboxElement?.focus();
+   if (focusList) listboxElement?.focus();
   }
  });
 
- // A narrowed list starts at its first hit again.
+ // A narrowed list starts at its first hit again: past "Clear selection" once something is typed.
  $effect(() => {
-  void selectSearch;
-  activeIndex = 0;
+  activeIndex = selectSearch.trim() && !required && options.some(filter) ? 1 : 0;
  });
 </script>
 

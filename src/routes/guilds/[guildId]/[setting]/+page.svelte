@@ -14,6 +14,7 @@
  import { viewKinds } from '$lib/components/guild/pluginApi.js';
  import type { GETGuildPlugin, POSTGuildPluginRow } from '$lib/scripts/index.js';
  import type { BotIdentity, GuildBot, RowAction, RowView, SecretWrite } from '$lib/scripts/v3.js';
+ import { refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
  import { noteEdited } from '$lib/stores/recentFeatures.svelte.js';
  import { page } from '$app/state';
  import { setContext } from 'svelte';
@@ -98,6 +99,10 @@
   if (res?.ok) {
    schema = (await res.json()) as GETGuildPlugin;
    noteEdited(data.guildId, data.setting);
+   // The sidebar and the overview show whether a feature is on.
+   if (schema.groups.some((g) => g.fields.some((f) => f.column === column && f.headerToggle))) {
+    void refreshPlugins(data.guildId);
+   }
    // Outlasts the mark's fade in PluginField (gone after 2.5s).
    saved.set(key, setTimeout(() => saved.delete(key), 2600));
    return;
@@ -215,6 +220,7 @@
   if (!created.ok) return; // never: fresh is created when that failed; narrows the type
   schema = fresh.body as GETGuildPlugin;
   noteEdited(data.guildId, data.setting);
+  void refreshPlugins(data.guildId);
   select((created.body as POSTGuildPluginRow).rowId);
  };
 
@@ -232,6 +238,7 @@
   }
   schema = res.body as GETGuildPlugin;
   noteEdited(data.guildId, data.setting);
+  void refreshPlugins(data.guildId);
   select(schema.rows[0]?.id ?? null);
  };
 </script>
@@ -382,7 +389,13 @@
         <ActionButton guildId={data.guildId} {action} onran={reload} />
        {/each}
        {#each rowViews.filter((v) => v.group === group.id) as view (view.name + JSON.stringify(view.query))}
-        <DataView guildId={data.guildId} {view} roles={data.roles} channels={data.channels} />
+        <DataView
+         guildId={data.guildId}
+         {view}
+         roles={data.roles}
+         channels={data.channels}
+         stamp={JSON.stringify(row?.values ?? null)}
+        />
        {/each}
       {/key}
       {#if discordOnly.length}

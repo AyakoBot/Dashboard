@@ -4,6 +4,8 @@
 
  interface SwitchProps {
   title?: string;
+  /** The name read out for a switch whose visible label sits outside this component. */
+  label?: string;
   description?: string;
   name: string;
   checked?: boolean;
@@ -15,6 +17,7 @@
 
  let {
   title,
+  label,
   description = '',
   name,
   checked = $bindable(false),
@@ -76,7 +79,7 @@
   type="button"
   role="switch"
   aria-checked={checked}
-  aria-label={title || name}
+  aria-label={title || label || name}
   {disabled}
   onclick={handleToggle}
   class={clsx(

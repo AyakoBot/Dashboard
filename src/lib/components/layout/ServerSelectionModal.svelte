@@ -89,7 +89,7 @@
   filtered: filteredServers.length,
   favorites: favoriteServerIds.size,
   owned: servers.filter((s) => s.isOwner).length,
-  managed: servers.filter((s) => canManage(s.permissions)).length
+  managed: categorizedServers.filter((s) => s.category === 'Managed').length
  }));
 
  const scrollToSelectedServer = () => {

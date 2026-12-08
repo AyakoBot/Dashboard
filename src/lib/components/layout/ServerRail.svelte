@@ -93,6 +93,17 @@
     {/if}
    </a>
   {/each}
+
+  <button
+   type="button"
+   class="seal seal-search lg:mt-auto ml-auto lg:ml-0 focus-ring"
+   aria-label="Cookie preferences"
+   title="Cookie preferences"
+   aria-haspopup="dialog"
+   onclick={() => document.getElementById('open_preferences_center')?.click()}
+  >
+   <span class="i-tabler-cookie" aria-hidden="true"></span>
+  </button>
  {:else}
   <button
    type="button"
@@ -102,6 +113,16 @@
    onclick={() => (ui.showLogin = true)}
   >
    <span class="i-tabler-login" aria-hidden="true"></span>
+  </button>
+  <button
+   type="button"
+   class="seal seal-search focus-ring"
+   aria-label="Cookie preferences"
+   title="Cookie preferences"
+   aria-haspopup="dialog"
+   onclick={() => document.getElementById('open_preferences_center')?.click()}
+  >
+   <span class="i-tabler-cookie" aria-hidden="true"></span>
   </button>
  {/if}
 </nav>

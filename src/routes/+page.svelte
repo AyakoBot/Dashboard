@@ -48,6 +48,7 @@
     Continue with Discord
    </button>
    <a href="https://ayakobot.com/privacy" class="link-quill text-sm">Privacy</a>
+   <button type="button" class="link-quill text-sm" onclick={() => document.getElementById('open_preferences_center')?.click()}>Cookies</button>
   </div>
   {/if}
  </section>

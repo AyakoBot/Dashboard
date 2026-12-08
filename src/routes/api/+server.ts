@@ -54,7 +54,10 @@ const handler: RequestHandler = async (req) => {
  const response = await fetch(url, {
   headers: {
    Authorization: `Bearer ${token}`,
-   'Content-Type': 'application/json'
+   'Content-Type': 'application/json',
+   // Without it the API answers a refusal as an HTML page, and its reason is lost. A Worker
+   // sends no Accept header of its own, unlike the dev server.
+   Accept: 'application/json'
   },
   body:
    validBody.data && (method ?? req.request.method) !== 'GET'

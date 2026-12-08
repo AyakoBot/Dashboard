@@ -9,12 +9,21 @@
  import type { ChatItem } from '$lib/components/chat/types.js';
  import type { AssistantItems } from '$lib/scripts/index.js';
  import FeatureSidebar from '$lib/components/guild/FeatureSidebar.svelte';
+ import { dropLivePlugins, pluginsOf } from '$lib/stores/livePlugins.svelte.js';
  import { getGuildIconUrl } from '$lib/utils/discord.js';
  import { trackServerVisit } from '$lib/utils/serverTracking.js';
  import type { Snippet } from 'svelte';
  import type { LayoutData } from './$types';
 
  const { children, data }: { children: Snippet; data: LayoutData } = $props();
+
+ // A list read again after a save stands in for the loaded one (see livePlugins) until this
+ // layout loads its own anew. Plain variable on purpose: only the comparison matters.
+ let loadedPlugins: unknown;
+ $effect(() => {
+  if (data.plugins !== loadedPlugins) dropLivePlugins();
+  loadedPlugins = data.plugins;
+ });
  const baseURL = $derived(`/guilds/${data.guild.id}`);
 
  type View = 'main' | 'chat' | 'features';
@@ -100,7 +109,7 @@
 <div class="guild h-full min-h-0 flex flex-col">
  <div class="flex-1 min-h-0 flex" data-view={view}>
   <div class="pane features lg:w-56 shrink-0 min-h-0">
-   <FeatureSidebar guild={data.guild} plugins={data.plugins} {baseURL} />
+   <FeatureSidebar guild={data.guild} plugins={pluginsOf(data.guild.id, data.plugins)} {baseURL} />
   </div>
   <section class="pane main flex-1 min-w-0 min-h-0 overflow-y-auto relative" aria-label="Server">
    {@render children()}
@@ -110,7 +119,7 @@
    {#key data.guild.id}
     <ChatSheet
      title={data.guild.name}
-     plugins={data.plugins}
+     plugins={pluginsOf(data.guild.id, data.plugins)}
      {baseURL}
      {items}
      {connected}
