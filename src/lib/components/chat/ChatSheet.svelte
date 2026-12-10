@@ -61,13 +61,16 @@
    agreed = false;
   }
  });
- const agree = () => {
+ const agree = async () => {
   agreed = true;
   try {
    localStorage.setItem(NOTICE, NOTICE_VERSION);
   } catch {
    // Storage is blocked: the notice is asked again on the next visit.
   }
+  // The notice leaves; from lg up the composer takes focus. Below lg it would raise the keyboard.
+  await tick();
+  if (matchMedia('(min-width: 1024px)').matches) composer?.focus();
  };
  const locked = $derived(connected && agreed !== true);
 
@@ -170,8 +173,12 @@
   if (!matches.length) return false;
   if (e.key === 'ArrowDown') active = (active + 1) % matches.length;
   else if (e.key === 'ArrowUp') active = (active - 1 + matches.length) % matches.length;
-  else if (e.key === 'Enter' || e.key === 'Tab') void choose(matches[active]);
-  else return false;
+  else if (e.key === 'Enter' || e.key === 'Tab') {
+   void choose(matches[active]);
+   return true;
+  } else return false;
+  // Arrow keys only: hovering sets `active` too, and the list must not move under the pointer.
+  void tick().then(() => document.getElementById(`chat-mention-${active}`)?.scrollIntoView({ block: 'nearest' }));
   return true;
  };
 
@@ -226,6 +233,16 @@
  // ponytail: matched by position, so it settles a second time if the server ever trims old turns.
  const fresh = (item: ChatItem, i: number) =>
   !!laid && !laid.ids.has(item.id) && !(item.kind === 'user' && laid.said[i] === item.text);
+
+ // From lg up the composer grows with its text up to 10rem, then scrolls; it shrinks again after
+ // a send. Below lg it keeps its fixed height.
+ $effect(() => {
+  void draft;
+  if (!composer) return;
+  if (!matchMedia('(min-width: 1024px)').matches) return void composer.style.removeProperty('height');
+  composer.style.height = 'auto';
+  composer.style.height = `${Math.min(composer.scrollHeight + composer.offsetHeight - composer.clientHeight, 160)}px`;
+ });
 
  const send = () => {
   const text = draft.trim();
@@ -341,6 +358,7 @@
    <textarea
     id="chat-composer"
     rows="1"
+    maxlength="2000"
     class="composer input-sheet min-w-0 min-h-11 resize-none"
     placeholder={connected ? 'What do you want set up?' : 'Not connected yet'}
     disabled={!connected}
@@ -369,12 +387,12 @@
     }}
    ></textarea>
    <!-- Focus stays in the composer: the phone keyboard stays up and nothing shifts under the finger. -->
-   <button type="submit" class="tap btn-quill min-h-9.5 px-4 text-sm" disabled={!connected || busy} onmousedown={(e) => e.preventDefault()}>Send</button>
+   <button type="submit" class="tap btn-quill min-h-9.5 px-4 text-sm" disabled={!connected || busy} aria-label="Send message" onmousedown={(e) => e.preventDefault()}>Send</button>
   </div>
   {#if error}<p class="mt-2 text-sm leading-normal text-petal-ink" role="alert">{error}</p>{/if}
   {#if connected}
    <p class="hints flex flex-wrap justify-between gap-x-3 mt-2 font-mono text-[0.6875rem] text-quill-soft">
-    <span><span class="hidden lg:inline">Enter send ·</span> # channels · @ roles</span><span>Processed by DeepSeek in China</span>
+    <span><span class="hidden lg:inline">Enter&nbsp;send · Shift&nbsp;Enter&nbsp;new&nbsp;line ·</span> #&nbsp;channels · @&nbsp;roles</span><span>Processed by DeepSeek in China</span>
    </p>
   {/if}
  </form>
@@ -388,6 +406,16 @@
  }
  .composer::placeholder {
   white-space: nowrap;
+ }
+ .composer {
+  overflow-y: auto;
+ }
+ /* From lg up the composer shows keyboard focus like every control on paper: a moss ring. */
+ @media (min-width: 1024px) {
+  .composer:focus-visible {
+   outline: 2px solid var(--moss);
+   outline-offset: 2px;
+  }
  }
  @container (max-width: 289.98px) {
   .composer::placeholder {
@@ -445,7 +473,7 @@
   bottom: 10px;
   transform: rotate(-14deg);
  }
- @media (max-width: 1023px) {
+ @media (max-width: 1023.98px) {
   .sheet {
    filter: none;
   }

@@ -7,6 +7,7 @@
  import Switch from '$lib/components/generic/Switch.svelte';
  import { EVERYONE, type RPPatch } from '$lib/scripts/v3.js';
  import makeRequest from '$lib/scripts/util/makeRequest';
+ import { tick } from 'svelte';
  import type { RUser } from '@ayako/utility';
  import type { PageData } from './$types';
 
@@ -76,6 +77,19 @@
    ? editing.picked.filter((n) => n !== name)
    : [...editing.picked, name];
  };
+ // Escape closes the editor and hands focus back to its Change button.
+ const closeEdit = async (target: string) => {
+  editing = null;
+  await tick();
+  document.getElementById(`change-${target}`)?.focus();
+ };
+ // Save waits for a choice that differs from what is stored.
+ const unchanged = (stored: string[] | 'all') => {
+  if (!editing) return true;
+  if (stored === 'all' || editing.all) return stored === 'all' && editing.all;
+  const kept = stored.filter((n) => names.includes(n));
+  return kept.length === editing.picked.length && kept.every((n) => editing?.picked.includes(n));
+ };
  const saveEdit = async () => {
   if (!editing) return;
   const { target, all, picked } = editing;
@@ -128,7 +142,7 @@
 </svelte:head>
 
 <div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
- <div class="max-w-4xl space-y-10">
+ <div class="max-w-4xl 2xl:max-w-6xl space-y-10">
   <header>
    <p class="section-label">Personal · RP Commands</p>
    <h1 class="mt-2 font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">RP command blocks</h1>
@@ -193,6 +207,7 @@
         </div>
         <div class="flex shrink-0 gap-2">
          <button
+          id="change-{block.target}"
           type="button"
           class="btn-ghost px-2.5 py-1 text-xs"
           disabled={busy}
@@ -215,7 +230,15 @@
        </div>
 
        {#if editing?.target === block.target}
-        <div class="mt-3 space-y-3 border-t border-line pt-3">
+        <div
+         class="mt-3 space-y-3 border-t border-line pt-3"
+         role="presentation"
+         onkeydown={(e) => {
+          if (e.key !== 'Escape') return;
+          e.preventDefault();
+          closeEdit(block.target);
+         }}
+        >
          <div class="w-fit">
           <Switch name="all-{block.target}" title="All commands" size="sm" bind:checked={editing.all} />
          </div>
@@ -228,7 +251,8 @@
              class="inline-flex items-center gap-1 rounded-[0.35rem_1rem_0.35rem_1rem] border border-line px-2.5 py-1 text-sm text-paper-dim transition-colors duration-200 hover:bg-plate-3 hover:text-paper aria-[pressed=true]:bg-plate-3 aria-[pressed=true]:text-paper aria-[pressed=true]:border-line-strong focus-ring"
              onclick={() => togglePick(name)}
             >
-             {#if editing.picked.includes(name)}<span class="i-tabler-check text-xs text-accent" aria-hidden="true"></span>{/if}
+             <!-- The tick keeps its slot when hidden, so toggling a chip never moves the next ones. -->
+             <span class={['i-tabler-check text-xs text-accent', !editing.picked.includes(name) && 'invisible']} aria-hidden="true"></span>
              {name}
             </button>
            {/each}
@@ -237,7 +261,7 @@
          <button
           type="button"
           class="btn-primary px-3 py-1.5 text-sm"
-          disabled={busy || (!editing.all && !editing.picked.length)}
+          disabled={busy || (!editing.all && !editing.picked.length) || unchanged(block.commands)}
           onclick={saveEdit}
          >
           Save
@@ -254,8 +278,8 @@
 
   <section class="space-y-3">
    <div class="flex flex-wrap items-baseline justify-between gap-2">
-    <h2 class="text-lg font-600 text-paper">Blocked for everyone</h2>
-    <p class="text-xs text-paper-faint">{names.filter((n) => everyone.has(n)).length} of {names.length} blocked</p>
+    <h2 class="text-lg font-600 text-paper">Allowed for everyone</h2>
+    <p class="text-xs text-paper-faint">{names.filter((n) => !everyone.has(n)).length} of {names.length} allowed</p>
    </div>
 
    <div class="relative">
@@ -272,7 +296,7 @@
    </div>
 
    {#if shown.length}
-    <div class="panel grid gap-x-8 px-4 py-2 sm:grid-cols-2 xl:grid-cols-3">
+    <div class="panel grid gap-x-8 px-4 py-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
      {#each shown as command (command.name)}
       <div class="flex min-w-0 items-center justify-between gap-3 py-1.5">
        <!-- The row's text labels the switch, so tapping the name toggles it too. -->
@@ -284,6 +308,7 @@
        </label>
        <Switch
         name={command.name}
+        label="Allow {command.name}"
         size="sm"
         checked={!everyone.has(command.name)}
         disabled={busy}

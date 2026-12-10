@@ -11,29 +11,25 @@
   404: 'i-tabler-search-off'
  };
 
+ // An unknown server fails in this folder's +layout.ts and renders guilds/+error.svelte; here the
+ // server exists, so a 404 is one of its pages.
  const titles: Record<number, string> = {
   401: 'Not Authenticated',
   403: 'Missing Permissions',
-  404: 'Server Not Found'
+  404: 'Page Not Found'
  };
 
  const fallbackMessages: Record<number, string> = {
   401: 'Please log in to continue',
   403: 'You do not have permission to manage this server',
-  404: 'The server you are looking for could not be found'
+  404: 'This page does not exist on this server'
  };
 
  // A feature that failed links back to its server; the server's own page links to the dashboard.
  const serverURL = $derived(`/guilds/${page.params.guildId}`);
- // Below the server's own page, a 404 is a page of a server that exists.
- const missingPage = $derived(status === 404 && page.url.pathname !== serverURL);
  const icon = $derived(icons[status] ?? 'i-tabler-alert-triangle');
- const title = $derived(missingPage ? 'Page Not Found' : (titles[status] ?? 'Something Went Wrong'));
- const message = $derived(
-  error?.message ||
-   (missingPage ? 'This page does not exist on this server' : fallbackMessages[status]) ||
-   'An unexpected error occurred'
- );
+ const title = $derived(titles[status] ?? 'Something Went Wrong');
+ const message = $derived(error?.message || fallbackMessages[status] || 'An unexpected error occurred');
  const back = $derived(
   page.url.pathname === serverURL
    ? { text: 'Back to Dashboard', href: '/@me' }
@@ -43,7 +39,9 @@
  // A server or rate-limit failure may pass; loading the page again is the first remedy.
  const retryable = $derived(status >= 500 || status === 429);
  let retrying = $state(false);
+ // aria-disabled keeps the button, and with it the focus, while the page loads again.
  const retry = async () => {
+  if (retrying) return;
   retrying = true;
   await invalidateAll().finally(() => (retrying = false));
  };
@@ -83,7 +81,13 @@
 
   <div class="mt-8 flex flex-wrap items-center gap-3">
    {#if retryable}
-    <button type="button" onclick={retry} disabled={retrying} class="btn-primary h-9 px-4 text-sm">
+    <button
+     type="button"
+     onclick={retry}
+     aria-disabled={retrying}
+     aria-busy={retrying}
+     class="btn-primary h-9 px-4 text-sm"
+    >
      <span class="i-tabler-refresh text-base" aria-hidden="true"></span>
      Try again
     </button>

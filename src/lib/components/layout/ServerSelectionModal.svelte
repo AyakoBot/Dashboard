@@ -2,6 +2,7 @@
  import { getFavoriteServers, toggleFavoriteServer } from '$lib/utils/serverFavorites.js';
  import { canManage } from '$lib/utils/discord.js';
  import { trackServerVisit } from '$lib/utils/serverTracking.js';
+ import { page } from '$app/state';
  import clsx from 'clsx';
  import { flip } from 'svelte/animate';
  import { SvelteSet } from 'svelte/reactivity';
@@ -175,39 +176,30 @@
   if (!isOpen) return;
 
   const serverList = filteredServers;
-  const searchInput = document.getElementById('server-search') as HTMLInputElement;
-  const isSearchFocused = document.activeElement === searchInput;
+  // Enter opens the highlighted row only from the search or the dialog itself; on a button it
+  // presses that button.
+  const fromField = e.target === searchEl || e.target === dialogEl || e.target === document.body;
 
   switch (e.key) {
    case 'ArrowDown':
     e.preventDefault();
     e.stopPropagation();
-    if (isSearchFocused) {
-     searchInput.blur();
-     selectedIndex = 0;
-    } else if (keyed) {
-     selectedIndex = Math.min(selectedIndex + 1, serverList.length - 1);
-    }
-    // On touch the highlight starts hidden: the first arrow shows the row it is on.
+    // Focus stays in the search. On touch the highlight starts hidden: the first arrow shows it.
+    if (keyed) selectedIndex = Math.min(selectedIndex + 1, serverList.length - 1);
     keyed = true;
     scrollToSelectedServer();
     break;
    case 'ArrowUp':
     e.preventDefault();
-    keyed = true;
     e.stopPropagation();
-    if (isSearchFocused) {
-     searchInput.blur();
-     selectedIndex = Math.max(serverList.length - 1, 0);
-    } else {
-     selectedIndex = Math.max(selectedIndex - 1, 0);
-    }
+    if (keyed) selectedIndex = Math.max(selectedIndex - 1, 0);
+    keyed = true;
     scrollToSelectedServer();
     break;
    case 'Enter':
-    e.preventDefault();
     e.stopPropagation();
-    if (!isSearchFocused && serverList[selectedIndex]) {
+    if (fromField && serverList[selectedIndex]) {
+     e.preventDefault();
      handleServerSelect(serverList[selectedIndex]);
     }
     break;
@@ -333,6 +325,9 @@
    {#if server.category === 'Managed'}
     <span class="i-tabler-shield-check text-sm text-info flex-shrink-0" aria-hidden="true"></span>
    {/if}
+   {#if server.id === page.params.guildId}
+    <span class="font-mono text-xs text-paper-faint flex-shrink-0">current</span>
+   {/if}
   </span>
   {#if sharedNames.has(server.name)}
    <span class="block font-mono text-xs text-paper-faint truncate">{server.id}</span>
@@ -393,6 +388,14 @@
       bind:this={searchEl}
       bind:value={searchQuery}
       placeholder="Search servers..."
+      role="combobox"
+      aria-label="Search servers"
+      aria-expanded="true"
+      aria-controls="server-list"
+      aria-autocomplete="list"
+      aria-activedescendant={keyed && filteredServers[selectedIndex]?.category === 'Managed'
+       ? `server-row-${filteredServers[selectedIndex].id}`
+       : undefined}
       class="input-base pl-10 pr-10"
      />
      {#if searchQuery}
@@ -434,7 +437,11 @@
      {/if}
     </div>
    </div>
-   <div class="picker-list flex-1 overflow-y-auto p-4 space-y-5" bind:this={scrollContainerEl}>
+   <div
+    id="server-list"
+    class="picker-list flex-1 overflow-y-auto p-4 space-y-5"
+    bind:this={scrollContainerEl}
+   >
     {#if filteredServers.length === 0}
      <div class="text-center py-12">
       <span
@@ -455,13 +462,15 @@
           data-server-id={server.id}
           class={clsx(
            'relative flex items-center gap-2 h-12 px-3 transition-colors duration-120',
-           keyed && flatIndex === selectedIndex
-            ? 'bg-accent/10'
-            : hoveredServerId === server.id
-              ? 'bg-plate-3'
-              : ''
+           keyed
+            ? flatIndex === selectedIndex && 'bg-accent/10'
+            : hoveredServerId === server.id && 'bg-plate-3'
           )}
           onmouseenter={() => (hoveredServerId = server.id)}
+          onmousemove={(e) => {
+           // Real pointer moves only: rows scrolling under a resting pointer keep the arrow-key row.
+           if (e.movementX || e.movementY) selectedIndex = flatIndex;
+          }}
           onmouseleave={() => (hoveredServerId = null)}
           role="listitem"
           animate:flip={{ duration: motion && 200 }}
@@ -478,12 +487,20 @@
             title="No manage permissions"
            ></span>
           {:else}
-           <button
-            onclick={() => handleServerSelect(server)}
+           <a
+            id="server-row-{server.id}"
+            href="/guilds/{server.id}"
+            aria-current={server.id === page.params.guildId ? 'page' : undefined}
+            onclick={(e) => {
+             // Modified clicks open a new tab as links do.
+             if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+             e.preventDefault();
+             handleServerSelect(server);
+            }}
             class="flex items-center gap-3 flex-1 min-w-0 h-full text-left focus-ring rounded-sm"
            >
             {@render serverIdentity(server)}
-           </button>
+           </a>
            <button
             onclick={(e) => toggleFavorite(e, server)}
             class="group w-9 h-9 inline-flex items-center justify-center rounded-sm hover:bg-plate-4 transition-colors duration-120 focus-ring flex-shrink-0"
@@ -536,9 +553,16 @@
   max-height: 85vh;
   max-height: 85dvh;
  }
+ /* Desktop: anchored near the top, so the search does not move as the list shrinks. */
+ @media (min-width: 1024px) {
+  .picker-wrap {
+   align-items: flex-start;
+   padding-top: 10vh;
+  }
+ }
  /* Touch: no keyboard hints or counts. Short screens (landscape, keyboard up): the whole dialog
     scrolls, so the list keeps its rows instead of being squeezed to nothing. */
- @media (pointer: coarse), (max-height: 560px) {
+ @media (pointer: coarse), (max-height: 560px), (min-width: 1024px) and (max-height: 640px) {
   .picker-touch-hide {
    display: none;
   }
@@ -546,7 +570,7 @@
    justify-content: flex-end;
   }
  }
- @media (max-height: 560px) {
+ @media (max-height: 560px), (min-width: 1024px) and (max-height: 640px) {
   .picker-wrap {
    padding: 8px;
   }

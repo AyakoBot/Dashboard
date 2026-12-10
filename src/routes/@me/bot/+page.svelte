@@ -49,7 +49,7 @@
   </header>
 
   <section class="mt-9">
-   <h2 class="section-label">Token</h2>
+   <h2 class="text-lg font-600 text-paper">Token</h2>
    {#if token}
     <div class="panel mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
      <code class="min-w-0 font-mono text-sm text-paper break-all select-all">{token}</code>
@@ -68,7 +68,7 @@
   </section>
 
   <section class="mt-10">
-   <h2 class="section-label">Links</h2>
+   <h2 class="text-lg font-600 text-paper">Links</h2>
    <ul class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
     {#each links as link (link.href)}
      <li><a class="link-quiet inline-flex items-center" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a></li>

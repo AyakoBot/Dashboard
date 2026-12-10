@@ -12,10 +12,12 @@
  /**
   * A navigation list drawn as one stem per group with a mark per item, the dashboard's
   * sidebar pattern. Used by the feature sidebar (server pages) and the personal sidebar.
+  * An item is current on its own path and on the paths below it. `target` marks the item
+  * that Enter in a filter opens.
   */
  import Leaf from '$lib/components/design/Leaf.svelte';
 
- const { groups, current }: { groups: StemGroup[]; current: string } = $props();
+ const { groups, current, target }: { groups: StemGroup[]; current: string; target?: string } = $props();
  const stateText = { grown: 'running', bud: 'unfinished', out: 'off' } as const;
 </script>
 
@@ -29,17 +31,21 @@
      <!-- flex centres the label in a link grown to 44 px on touch, level with its mark. -->
      <a
       href={item.href}
-      aria-current={current === item.href ? 'page' : undefined}
+      aria-current={current === item.href || current.startsWith(item.href + '/') ? 'page' : undefined}
       class="flex items-center py-1 px-2 text-[0.95rem] leading-snug text-paper-dim rounded-[0.3rem_0.8rem_0.3rem_0.8rem] transition-colors duration-200 hover:bg-plate-3 hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
      >
+      <!-- The tag is read as "(part of X)". No whitespace may sit before the state's comma. -->
       <span>
-       {item.label}{#if item.tag}{' '}<span class="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-paper-faint ml-1.5 whitespace-nowrap"
-         >{item.tag}</span
-        >
-       {/if}<!-- The mark is hidden from assistive tech, so its state is said here. -->{#if item.state && item.state !== 'node'}<span
+       {item.label}{#if item.tag}{' '}<span
+         class="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-paper-faint ml-1.5 whitespace-nowrap"
+         aria-hidden="true">{item.tag}</span
+        ><span class="sr-only"> (part of {item.tag})</span>{/if}<!-- The mark is hidden from assistive tech, so its state is said here. -->{#if item.state && item.state !== 'node'}<span
          class="sr-only">, {stateText[item.state]}</span
         >{/if}
       </span>
+      {#if target === item.href}
+       <span class="target i-tabler-corner-down-left ml-auto shrink-0 text-sm text-paper-faint" aria-hidden="true"></span>
+      {/if}
      </a>
     </li>
    {/each}
@@ -48,6 +54,12 @@
 {/each}
 
 <style>
+ /* Touch keyboards have their own Go key; the mark stays off there. */
+ @media (pointer: coarse) {
+  .target {
+   display: none;
+  }
+ }
  .stem {
   position: relative;
   list-style: none;

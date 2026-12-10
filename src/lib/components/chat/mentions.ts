@@ -1,15 +1,17 @@
 /**
  * Mentions in chat text: Discord's own <#channel>, <@&role> and <@user>, plus <s:setting> and
- * <s:setting:entry> for one of Ayako's features. The text is split into segments and rendered
- * as text nodes and links by ChatText, never as HTML.
+ * <s:setting:entry> for one of Ayako's features, and custom emoji (<:name:id>, <a:name:id>).
+ * The text is split into segments and rendered as text nodes, links and emoji images by
+ * ChatText, never as HTML.
  */
 export type Segment =
  | { kind: 'text'; text: string }
  | { kind: 'channel' | 'role' | 'user'; id: string; raw: string }
- | { kind: 'setting'; setting: string; row?: string; raw: string };
+ | { kind: 'setting'; setting: string; row?: string; raw: string }
+ | { kind: 'emoji'; name: string; id: string; animated: boolean; raw: string };
 
 const pattern =
- /<#(\d{17,20})>|<@&(\d{17,20})>|<@!?(\d{17,20})>|<s:([A-Za-z-]{1,40})(?::([\w-]{1,40}))?>/g;
+ /<#(\d{17,20})>|<@&(\d{17,20})>|<@!?(\d{17,20})>|<s:([A-Za-z-]{1,40})(?::([\w-]{1,40}))?>|<(a?):(\w{2,32}):(\d{17,20})>/g;
 
 export const parseMentions = (text: string): Segment[] => {
  const out: Segment[] = [];
@@ -20,7 +22,8 @@ export const parseMentions = (text: string): Segment[] => {
   if (m[1]) out.push({ kind: 'channel', id: m[1], raw });
   else if (m[2]) out.push({ kind: 'role', id: m[2], raw });
   else if (m[3]) out.push({ kind: 'user', id: m[3], raw });
-  else out.push({ kind: 'setting', setting: m[4].toLowerCase(), row: m[5], raw });
+  else if (m[4]) out.push({ kind: 'setting', setting: m[4].toLowerCase(), row: m[5], raw });
+  else out.push({ kind: 'emoji', animated: m[6] === 'a', name: m[7], id: m[8], raw });
   last = m.index + raw.length;
  }
  if (last < text.length) out.push({ kind: 'text', text: text.slice(last) });

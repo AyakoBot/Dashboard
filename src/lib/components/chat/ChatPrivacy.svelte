@@ -8,7 +8,11 @@
  const { onagree }: { onagree: () => void } = $props();
 
  let agree = $state<HTMLButtonElement>();
- $effect(() => agree?.focus());
+ // Below lg the Chat view is opened on purpose, so Agree takes focus. From lg up the sheet is
+ // always beside the page: a stray Enter must not agree unread.
+ $effect(() => {
+  if (!matchMedia('(min-width: 1024px)').matches) agree?.focus();
+ });
 
  const sent = [
   'What you type in the chat',
@@ -42,11 +46,11 @@
 
   <p class="mt-4 text-[0.95rem] leading-normal text-quill-soft">The conversation stays here for 1 day after its last message. Ayako's developer can read it.</p>
   <p class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.95rem] leading-normal">
-   <a href="https://ayakobot.com/privacy" target="_blank" rel="noopener noreferrer" class="text-petal-ink underline decoration-petal/50 underline-offset-3 hover:decoration-petal focus-ring">Ayako's privacy policy</a>
-   <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html" target="_blank" rel="noopener noreferrer" class="text-petal-ink underline decoration-petal/50 underline-offset-3 hover:decoration-petal focus-ring">DeepSeek's privacy policy</a>
+   <a href="https://ayakobot.com/privacy" target="_blank" rel="noopener noreferrer" class="text-petal-ink underline decoration-petal/50 underline-offset-3 hover:decoration-petal">Ayako's privacy policy</a>
+   <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html" target="_blank" rel="noopener noreferrer" class="text-petal-ink underline decoration-petal/50 underline-offset-3 hover:decoration-petal">DeepSeek's privacy policy</a>
   </p>
 
-  <button bind:this={agree} type="button" class="btn-petal mt-4 min-h-10 px-5 text-base focus-ring" onclick={onagree}>
+  <button bind:this={agree} type="button" class="btn-petal mt-4 min-h-10 px-5 text-base" onclick={onagree}>
    Agree and open the chat
   </button>
  </div>

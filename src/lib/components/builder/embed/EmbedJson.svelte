@@ -12,6 +12,14 @@
  let text = $state('');
  let note = $state<{ ok: boolean; text: string } | null>(null);
 
+ // Closing the box hands the focus back to Paste JSON, so it never drops to the page.
+ let opener = $state<HTMLElement | null>(null);
+ const close = async () => {
+  open = false;
+  await tick();
+  opener?.querySelector<HTMLElement>('button:last-of-type')?.focus();
+ };
+
  const show = async () => {
   open = true;
   await tick();
@@ -38,13 +46,13 @@
   }
   draft = res.draft;
   text = '';
-  open = false;
+  void close();
   note = { ok: true, text: 'The embed now shows the pasted JSON.' };
  };
 </script>
 
 <div>
- <div class="flex flex-wrap items-center gap-2">
+ <div class="flex flex-wrap items-center gap-2" bind:this={opener}>
   <Button variant="ghost" size="sm" onclick={copy}>Copy JSON</Button>
   <Button
    variant="ghost"
@@ -65,7 +73,15 @@
    </p>{/if}
  </div>
  {#if open}
-  <div class="panel p-4 mt-2">
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+   class="panel p-4 mt-2"
+   onkeydown={(e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    void close();
+   }}
+  >
    <label for="{uid}-json" class="font-500 text-paper">Embed JSON</label>
    <p class="mt-0.5 text-sm text-paper-dim">
     One embed, a list of embeds or a whole message. The first embed is used.
@@ -80,7 +96,7 @@
     <Button variant="secondary" size="sm" disabled={!text.trim()} onclick={usePasted}>
      Replace the embed with this JSON
     </Button>
-    <Button variant="ghost" size="sm" onclick={() => (open = false)}>Close</Button>
+    <Button variant="ghost" size="sm" onclick={close}>Close</Button>
    </div>
   </div>
  {/if}

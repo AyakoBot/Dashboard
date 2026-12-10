@@ -1,5 +1,5 @@
 import { PUBLIC_API } from '$env/static/public';
-import { error } from '@sveltejs/kit';
+import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import z from 'zod';
 
@@ -89,15 +89,19 @@ const handler: RequestHandler = async (req) => {
   }
   // Pass the API's own reason through, so it reaches the UI. Where the API wrote a sentence for
   // the user (say), that one is shown.
-  const message = (() => {
+  const refusal = (() => {
    try {
-    const body = JSON.parse(responseText) as { message?: string; say?: string };
-    return typeof body.say === 'string' ? body.say : body.message;
+    return JSON.parse(responseText) as { message?: string; say?: string; fields?: unknown };
    } catch {
     return undefined;
    }
   })();
-  return error(response.status, message ?? response.statusText);
+  const message =
+   (typeof refusal?.say === 'string' ? refusal.say : refusal?.message) ?? response.statusText;
+  // A refusal can name the fields it waits for; the settings page links to them.
+  if (Array.isArray(refusal?.fields))
+   return json({ message, fields: refusal.fields }, { status: response.status });
+  return error(response.status, message);
  }
 
  return new Response(response.body, {

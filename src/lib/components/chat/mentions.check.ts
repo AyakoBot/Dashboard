@@ -23,8 +23,13 @@ assert.deepEqual(parseMentions('<s:ticketing:1764262853799>'), [
 assert.deepEqual(parseMentions('<s:Economy>'), [
  { kind: 'setting', setting: 'economy', row: undefined, raw: '<s:Economy>' }
 ]);
+assert.deepEqual(parseMentions('<:R_:1328351244036735066><a:spin:1328351244036735066>'), [
+ { kind: 'emoji', animated: false, name: 'R_', id: '1328351244036735066', raw: '<:R_:1328351244036735066>' },
+ { kind: 'emoji', animated: true, name: 'spin', id: '1328351244036735066', raw: '<a:spin:1328351244036735066>' }
+]);
 // Anything that is not exactly a mention stays text, markup included.
 assert.deepEqual(kinds('<#123> <@&abc> <s:> <s:a b> <script>x</script> <s:a:b:c>'), ['text']);
 assert.deepEqual(kinds('a <#1443640806874419332'), ['text']);
+assert.deepEqual(kinds('<:x:1328351244036735066> <b:ab:1328351244036735066> <:ab:12>'), ['text']);
 
 console.log('mentions ok');

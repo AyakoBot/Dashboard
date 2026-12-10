@@ -3,6 +3,7 @@
  import './main.css';
 
  import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+ import { resolve } from '$app/paths';
  import { navigating, page } from '$app/state';
  import Login from '$lib/components/generic/Login.svelte';
  import Modal from '$lib/components/generic/Modal.svelte';
@@ -10,7 +11,7 @@
  import NotificationToast, { addNotification } from '$lib/components/layout/NotificationToast.svelte';
  import ServerRail from '$lib/components/layout/ServerRail.svelte';
  import { ui } from '$lib/stores/ui.svelte.js';
- import { handleKeyboardShortcut, shortcuts } from '$lib/utils/keyboardShortcuts.js';
+ import { handleKeyboardShortcut, type KeyboardShortcuts } from '$lib/utils/keyboardShortcuts.js';
  import { onMount, type Snippet } from 'svelte';
  import { fade } from 'svelte/transition';
  import { prefersReducedMotion } from 'svelte/motion';
@@ -57,36 +58,16 @@
   mainElement.scrollTop = type === 'popstate' ? (offsets.get(to.url.href) ?? 0) : 0;
  });
 
- const globalShortcuts = {
-  ...shortcuts,
-  '?': {
-   description: 'Show keyboard shortcuts',
-   action: () => (showKeyboardShortcuts = !showKeyboardShortcuts),
-   category: 'Help'
-  },
-  'g d': {
-   description: 'Go to your area',
-   action: () => goto('/@me'),
-   category: 'Navigation'
-  },
-  'g r': {
-   description: 'Go to reminders',
-   action: () => goto('/@me/reminders'),
-   category: 'Navigation'
-  },
-  'g s': {
-   description: 'Go to bot settings',
-   action: () => goto('/@me/bot'),
-   category: 'Navigation'
-  },
-  Escape: {
-   description: 'Close modal or dialog',
-   action: () => {
-    if (showKeyboardShortcuts) showKeyboardShortcuts = false;
-    if (ui.showLogin) ui.showLogin = false;
-   },
-   category: 'General'
-  }
+ // The keys the dashboard answers to, and the list behind '?'. Entries without an action are
+ // handled by the component that owns them.
+ const globalShortcuts: KeyboardShortcuts = {
+  'mod+k': { description: 'Find a server' },
+  '/': { description: 'Filter features (server pages)' },
+  'g d': { description: 'Your area', action: () => goto(resolve('/@me')) },
+  'g r': { description: 'Reminders', action: () => goto(resolve('/@me/reminders')) },
+  'g s': { description: 'API access', action: () => goto(resolve('/@me/bot')) },
+  '?': { description: 'Show or hide this list', action: () => (showKeyboardShortcuts = !showKeyboardShortcuts) },
+  escape: { description: 'Close a dialog' }
  };
 </script>
 

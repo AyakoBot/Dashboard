@@ -81,14 +81,31 @@
    : null
  );
 
+ let previewHeight = $state(0);
+ // Tab follows the picture, as in EmbedEditor: beside the form the preview column comes second
+ // in the source, stacked above it comes first. The grid places both either way.
+ let split = $state<HTMLElement | null>(null);
+ let side = $state<HTMLElement | null>(null);
+ let width = $state(0);
+ $effect(() => {
+  void width;
+  if (!split || !side) return;
+  const beside = getComputedStyle(side).position === 'sticky';
+  if (beside !== (split.lastElementChild === side)) split[beside ? 'append' : 'prepend'](side);
+ });
+
  let sending = $state(false);
  let result = $state<SendResult | null>(null);
+ // The outcome belongs to the message that was sent: any change to it or its target hides it.
+ let sent = $state('');
+ const shown = $derived(result && sent === JSON.stringify(message) ? result : null);
 
  const send = async () => {
   const target = toTarget(message.send);
   if (sending || blocked || !target) return;
   sending = true;
   result = null;
+  sent = JSON.stringify(message);
   result = await sendDesign(guildId, 'embed-builder', {
    json: toEmbed(message.draft),
    ...(message.content.trim() && { content: message.content }),
@@ -99,14 +116,16 @@
  };
 </script>
 
-<div class="es-editor mt-8">
- <div class="es-split">
-  <div class="es-side">
-   <EmbedPreview draft={message.draft} content={message.content} {author} {files} />
+<div class="es-editor mt-8" bind:clientWidth={width}>
+ <div class="es-split" bind:this={split}>
+  <div class="es-side" bind:this={side}>
+   <div class="es-preview" bind:offsetHeight={previewHeight}>
+    <EmbedPreview draft={message.draft} content={message.content} {author} {files} />
+   </div>
    <EmbedJson bind:draft={message.draft} />
   </div>
 
-  <div class="es-main">
+  <div class="es-main" style:--es-top-space="{previewHeight + 16}px">
    {#if designs.length}
     <div>
      <label for="{uid}-from" class="font-500 text-paper">Start from a saved design</label>
@@ -159,7 +178,7 @@
     bind:draft={message.send}
     busy={sending}
     {blocked}
-    {result}
+    result={shown}
     onsend={send}
    />
   </div>
@@ -168,7 +187,7 @@
 
 <style>
  .es-editor {
-  container-type: inline-size;
+  container: es-editor / inline-size;
  }
  .es-split,
  .es-main {
@@ -195,6 +214,32 @@
    top: 1rem;
    max-height: calc(100vh - 2rem);
    overflow-y: auto;
+  }
+ }
+ /* A desktop pane too narrow for two columns: the preview sticks to the top (as in EmbedEditor). */
+ @media (min-width: 1024px) {
+  @container es-editor (max-width: 49.99rem) {
+   .es-split {
+    gap: 1rem;
+   }
+   .es-side {
+    display: contents;
+   }
+   .es-preview {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    max-height: 40vh;
+    overflow-y: auto;
+    padding: 0.75rem 0 0.5rem;
+    background: var(--plate-0);
+   }
+   .es-main {
+    margin-top: 1rem;
+   }
+   .es-main :global(:is(input, textarea, select, button)) {
+    scroll-margin-top: var(--es-top-space);
+   }
   }
  }
 </style>

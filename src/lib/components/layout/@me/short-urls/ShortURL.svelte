@@ -2,7 +2,7 @@
  import { goto, invalidateAll } from '$app/navigation';
  import { PUBLIC_FORWARD } from '$env/static/public';
  import clsx from 'clsx';
- import { onDestroy } from 'svelte';
+ import { onDestroy, tick } from 'svelte';
 
  interface ShortUrlRecord {
   id: string;
@@ -47,12 +47,25 @@
   }
  };
 
- const openExternal = (url: string) => {
-  if (typeof window === 'undefined') return;
-  window.open(url, '_blank', 'noopener');
- };
-
  let confirming = $state(false);
+ let deleteButton = $state<HTMLButtonElement | null>(null);
+ let keepButton = $state<HTMLButtonElement | null>(null);
+ // The reveal hands focus to Keep, never to the destructive button; leaving puts it back on Delete.
+ const reveal = async () => {
+  confirming = true;
+  await tick();
+  keepButton?.focus();
+ };
+ const keep = async () => {
+  confirming = false;
+  await tick();
+  deleteButton?.focus();
+ };
+ const escape = (e: KeyboardEvent) => {
+  if (e.key !== 'Escape' || busy) return;
+  e.preventDefault();
+  keep();
+ };
  let busy = $state(false);
  let notice = $state('');
  const remove = async () => {
@@ -88,9 +101,10 @@
  )}
 >
  <div class="flex flex-wrap items-start justify-between gap-3">
-  <div class="min-w-0 space-y-1.5">
+  <div class="min-w-0 space-y-1.5 lg:flex-1">
    <button
     type="button"
+    aria-label="Copy {shortLink.replace('https://', '')}"
     onclick={() => copyToClipboard(shortLink, 'slug')}
     class="focus-ring flex items-center gap-2 rounded-sm font-mono text-sm font-500 text-paper transition-colors duration-120 hover:text-accent-bright"
    >
@@ -100,7 +114,8 @@
      aria-hidden="true"
     ></span>
    </button>
-   <p class="max-w-60 truncate font-mono text-xs text-paper-dim">{truncatedForward}</p>
+   <span class="sr-only" aria-live="polite">{slugCopied ? 'Copied' : ''}</span>
+   <p class="max-w-60 lg:max-w-none truncate font-mono text-xs text-paper-dim" title={url.forward}>{truncatedForward}</p>
   </div>
   <p class="font-mono text-sm text-paper">
    {url.uses} <span class="text-paper-faint">uses</span>
@@ -122,18 +137,19 @@
   >
    {targetCopied ? 'Copied Destination' : 'Copy Destination'}
   </button>
-  <button type="button" onclick={() => openExternal(url.forward)} class="btn-link text-sm">
+  <a href={url.forward} target="_blank" rel="noopener noreferrer" class="btn-link text-sm">
    Open Link
-  </button>
+  </a>
   {#if confirming}
-   <button type="button" class="btn-ghost h-8 px-3 text-sm" disabled={busy} onclick={() => (confirming = false)}>
+   <!-- Keep sits where Delete was, so a second click lands on it. -->
+   <button bind:this={keepButton} type="button" class="btn-ghost h-8 px-3 text-sm" disabled={busy} onclick={keep} onkeydown={escape}>
     Keep
    </button>
-   <button type="button" class="btn-danger-quiet h-8 px-3 text-sm" disabled={busy} onclick={remove}>
+   <button type="button" class="btn-danger-quiet h-8 px-3 text-sm" disabled={busy} onclick={remove} onkeydown={escape}>
     Delete with its visits
    </button>
   {:else}
-   <button type="button" class="btn-danger-quiet h-8 px-3 text-sm" onclick={() => (confirming = true)}>
+   <button bind:this={deleteButton} type="button" class="btn-danger-quiet h-8 px-3 text-sm" onclick={reveal}>
     Delete
    </button>
   {/if}

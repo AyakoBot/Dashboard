@@ -5,6 +5,7 @@
   * in the footer. The confirm button is never focused automatically, so Enter in the
   * composer can never confirm a write.
   */
+ import { tick } from 'svelte';
  import type { ChatItem } from './types.js';
 
  type Confirm = Extract<ChatItem, { kind: 'confirm' }>;
@@ -28,6 +29,23 @@
  // svelte-ignore state_referenced_locally
  const arrivedStamped = item.state === 'done';
 
+ // The buttons stay focusable while busy (aria-disabled), so focus never drops to the page.
+ // Once the decision lands the footer changes; focus moves to "Change it back" or the title.
+ let heading = $state<HTMLElement>();
+ let revert = $state<HTMLButtonElement>();
+ let deciding = false;
+ const decide = (fn?: () => void) => () => {
+  if (busy || !fn) return;
+  deciding = true;
+  fn();
+ };
+ $effect(() => {
+  if (item.state === 'pending' || !deciding) return;
+  deciding = false;
+  // From lg up the focused title scrolls into view; on a phone the sheet stays where the finger left it.
+  void tick().then(() => (revert ?? heading)?.focus({ preventScroll: !matchMedia('(min-width: 1024px)').matches }));
+ });
+
  const footer = $derived(
   item.state === 'pending' || ((item.state === 'failed' || item.state === 'unsure') && !!item.stamp) || (item.state === 'done' && !!onrevert)
  );
@@ -35,7 +53,7 @@
 
 <section class="card-sheet card relative" class:opacity-60={item.state === 'dismissed'} aria-label={item.title}>
  <header class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-5 pt-3.5 pb-2.5 border-b border-quill/15">
-  <h3 class="font-display text-lg font-600 leading-tight">{item.title}</h3>
+  <h3 bind:this={heading} tabindex="-1" class="font-display text-lg font-600 leading-tight">{item.title}</h3>
   {#if item.state === 'done'}
    <span class="stamp" class:press={!arrivedStamped}>{item.stamp ?? 'Saved'}</span>
   {:else if item.state === 'dismissed'}
@@ -75,14 +93,14 @@
  {#if footer}
   <footer class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pt-3 pb-3.5 border-t border-quill/15">
    {#if item.state === 'pending'}
-    <button type="button" class="tap btn-petal min-h-9.5 px-5 text-[0.95rem]" disabled={busy} onclick={onconfirm}>
+    <button type="button" class="tap btn-petal min-h-9.5 px-5 text-[0.95rem]" aria-disabled={busy} onclick={decide(onconfirm)}>
      {item.confirmLabel}
     </button>
-    <button type="button" class="link-quill text-sm disabled:opacity-50 disabled:cursor-not-allowed" disabled={busy} onclick={ondismiss}>Not now</button>
+    <button type="button" class="link-quill text-sm" aria-disabled={busy} onclick={decide(ondismiss)}>Not now</button>
    {:else if (item.state === 'failed' || item.state === 'unsure') && item.stamp}
     <p class="text-[0.95rem] leading-normal text-petal-ink">{item.stamp}</p>
    {:else if item.state === 'done' && onrevert}
-    <button type="button" class="tap btn-quill min-h-8.5 px-3.5 text-sm" disabled={busy} onclick={onrevert}>
+    <button bind:this={revert} type="button" class="tap btn-quill min-h-8.5 px-3.5 text-sm" aria-disabled={busy} onclick={() => !busy && onrevert?.()}>
      Change it back
     </button>
    {/if}
@@ -130,6 +148,12 @@
    0 0 0 1px var(--moss);
   opacity: 0.95;
   transform: rotate(-6deg);
+ }
+ /* Busy, not disabled: the button keeps focus and only looks unavailable. */
+ footer [aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
  }
  .press {
   animation: stamp-press 0.45s var(--ease-organic) backwards;

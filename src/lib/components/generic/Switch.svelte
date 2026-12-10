@@ -85,7 +85,7 @@
   onclick={handleToggle}
   class={clsx(
    'relative inline-flex shrink-0 cursor-pointer rounded-full border-2 border-transparent',
-   'transition-colors duration-120 ease-out focus-ring',
+   'transition-colors duration-200 focus-ring',
    disabled && 'opacity-45 cursor-not-allowed',
    checked ? 'bg-accent' : 'bg-plate-4',
    size === 'sm' && 'h-6 w-10',
@@ -124,6 +124,18 @@
    width: max(100%, 44px);
    height: 44px;
    transform: translate(-50%, -50%);
+  }
+ }
+ /* Hover tints the track; touch screens skip it so a tap leaves no stuck state. */
+ button[role='switch'] {
+  transition-timing-function: var(--ease-organic);
+ }
+ @media (hover: hover) and (pointer: fine) {
+  button[role='switch']:not(:disabled):hover {
+   background-color: var(--plate-3);
+  }
+  button[role='switch'][aria-checked='true']:not(:disabled):hover {
+   background-color: var(--accent-bright);
   }
  }
 </style>

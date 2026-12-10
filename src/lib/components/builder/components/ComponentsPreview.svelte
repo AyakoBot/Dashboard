@@ -382,6 +382,10 @@
   align-items: flex-start;
   gap: 12px;
  }
+ /* The texts keep at least half the width; a long accessory label wraps inside its button. */
+ .dcv-section > .dcv-stack {
+  min-width: 50%;
+ }
  .dcv-row {
   display: flex;
   flex-wrap: wrap;

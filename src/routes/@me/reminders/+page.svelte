@@ -1,6 +1,7 @@
 <script lang="ts">
  import { enhance } from '$app/forms';
  import EmptyState from '$lib/components/generic/EmptyState.svelte';
+ import { relativeTime } from '$lib/components/generic/Timestamp.svelte';
  import Modal from '$lib/components/generic/Modal.svelte';
  import Reminder from '$lib/components/layout/@me/reminder/Reminder.svelte';
  import { addNotification } from '$lib/components/layout/NotificationToast.svelte';
@@ -25,10 +26,18 @@
   })
  );
 
+ // Groups keep the order of their first reminder: upcoming from the soonest, then the past from the latest.
  const groupedReminders: Record<string, typeof reminders> = $derived(
   (() => {
    const groups: Record<string, typeof reminders> = {};
-   for (const reminder of filteredReminders) {
+   const now = Date.now();
+   const ordered = filteredReminders.toSorted((a, b) => {
+    const pastA = a.endTime <= now;
+    const pastB = b.endTime <= now;
+    if (pastA !== pastB) return pastA ? 1 : -1;
+    return pastA ? b.endTime - a.endTime : a.endTime - b.endTime;
+   });
+   for (const reminder of ordered) {
     const date = new Date(reminder.endTime);
     const key = date.toDateString();
     if (!groups[key]) groups[key] = [];
@@ -54,18 +63,29 @@
  const upcomingReminders = $derived(reminders.filter((reminder) => reminder.endTime > Date.now()));
  const upcomingCount = $derived(upcomingReminders.length);
  const totalReminders = $derived(reminders.length);
+ // Worded as the row's own relative time, so the two never disagree.
  const nextReminderLabel = $derived(() => {
   const next = upcomingReminders.toSorted((a, b) => a.endTime - b.endTime)[0];
-  if (!next) return 'None scheduled';
-  const diffMs = next.endTime - Date.now();
-  if (diffMs <= 0) return 'Due now';
-  const diffMinutes = Math.ceil(diffMs / (1000 * 60));
-  if (diffMinutes < 60) return `${diffMinutes} min`;
-  const diffHours = Math.ceil(diffMinutes / 60);
-  if (diffHours < 24) return `${diffHours} hr${diffHours === 1 ? '' : 's'}`;
-  const diffDays = Math.ceil(diffHours / 24);
-  return `${diffDays} day${diffDays === 1 ? '' : 's'}`;
+  return next ? relativeTime(next.endTime) : 'None scheduled';
  });
+
+ // A group's heading: Today, Tomorrow, Yesterday, or the date in the reader's own words.
+ const dayLabel = (time: number) => {
+  const day = new Date(time);
+  day.setHours(0, 0, 0, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const offset = Math.round((day.getTime() - today.getTime()) / 86_400_000);
+  if (offset === 0) return 'Today';
+  if (offset === 1) return 'Tomorrow';
+  if (offset === -1) return 'Yesterday';
+  return day.toLocaleDateString(undefined, {
+   weekday: 'long',
+   day: 'numeric',
+   month: 'long',
+   ...(day.getFullYear() !== today.getFullYear() && { year: 'numeric' })
+  });
+ };
 
  const filterOptions = [
   { id: 'all', label: 'All' },
@@ -175,7 +195,13 @@
      type="text"
      class="search input-base pl-9 pr-9 text-sm"
      placeholder="Search reminders by note"
+     aria-label="Search reminders"
      bind:value={searchQuery}
+     onkeydown={(e) => {
+      if (e.key !== 'Escape' || !searchQuery) return;
+      e.preventDefault();
+      searchQuery = '';
+     }}
     />
     <span
      class="i-tabler-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-paper-faint"
@@ -202,6 +228,7 @@
         ? 'btn-secondary px-3 py-1.5 text-sm'
         : 'btn-ghost px-3 py-1.5 text-sm'
       ]}
+      aria-pressed={filterType === option.id}
       onclick={() => (filterType = option.id)}
      >
       {option.label}
@@ -240,7 +267,7 @@
     <div class="space-y-6 pt-3">
      {#each Object.entries(groupedReminders) as [date, dateReminders], index (date)}
       <section transition:fly={{ y: 4, duration: 180, delay: index * 50 }}>
-       <h2 class="section-label">{date}</h2>
+       <h2 class="section-label">{dayLabel(dateReminders[0].endTime)}</h2>
        <div class="panel mt-2 overflow-hidden divide-y divide-line">
         {#each dateReminders.toSorted((a, b) => a.endTime - b.endTime) as reminder (reminder.id)}
          <Reminder {reminder} {ondelete} />
@@ -300,6 +327,7 @@
       rows="4"
       placeholder="e.g., Team meeting, Birthday party, Project deadline..."
       class="input-base resize-none"
+      data-autofocus
      ></textarea>
      <div class="mt-1 text-right text-xs text-paper-faint">Max 2000 characters</div>
     </div>
@@ -312,7 +340,7 @@
        id="date"
        name="date"
        required
-       min={new Date().toISOString().split('T')[0]}
+       min={formatLocalDate(new Date())}
        class="input-base"
        bind:this={dateInput}
       />

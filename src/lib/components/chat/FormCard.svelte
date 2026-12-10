@@ -1,7 +1,8 @@
 <script lang="ts">
  /**
   * A form the assistant prefilled. What it filled in is pencilled in the margin and the mark
-  * disappears once the admin edits the field. "Review change" hands the values back.
+  * disappears once the admin edits the field. "Review change" hands the values back; without
+  * `onreview` there is nowhere to send them, so the form offers no way to submit.
   */
  import { SvelteSet } from 'svelte/reactivity';
  import type { ChatItem } from './types.js';
@@ -23,8 +24,10 @@
  aria-label={item.title}
  onsubmit={(e) => {
   e.preventDefault();
+  // Enter in a single field submits even without a button.
+  if (!onreview || sent) return;
+  onreview({ ...values });
   sent = true;
-  onreview?.({ ...values });
  }}
 >
  <header class="flex items-baseline justify-between gap-3 px-5 pt-3.5 pb-2.5 border-b border-quill/15">
@@ -52,11 +55,13 @@
    </div>
   {/each}
  </div>
- <footer class="flex flex-wrap items-center gap-4 px-5 pt-3 pb-3.5 border-t border-quill/15">
-  {#if sent}
-   <span class="font-mono text-xs text-quill-soft">Sent for review.</span>
-  {:else}
-   <button type="submit" class="btn-quill min-h-8.5 px-3.5 text-sm">Review change</button>
-  {/if}
- </footer>
+ {#if onreview}
+  <footer class="flex flex-wrap items-center gap-4 px-5 pt-3 pb-3.5 border-t border-quill/15">
+   {#if sent}
+    <span class="font-mono text-xs text-quill-soft">Sent for review.</span>
+   {:else}
+    <button type="submit" class="btn-quill min-h-8.5 px-3.5 text-sm">Review change</button>
+   {/if}
+  </footer>
+ {/if}
 </form>

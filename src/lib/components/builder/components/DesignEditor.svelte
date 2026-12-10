@@ -22,7 +22,7 @@
   * profile; sending is the page's other mode (SendEditor).
   */
  import Button from '$lib/components/generic/Button.svelte';
- import { onDestroy, onMount, untrack } from 'svelte';
+ import { onDestroy, onMount, tick, untrack } from 'svelte';
  import PlaceholderPanel from '../shared/PlaceholderPanel.svelte';
  import { isPlaceholder, notMediaPlaceholder, type PlaceholderGroup } from '../shared/placeholders.js';
  import { bodyLimit, loadDesign, saveDesign } from './api.js';
@@ -143,6 +143,7 @@
    } else stored = sentCanon;
    saveNote = { ok: true, text: 'Saved.' };
    onsaved();
+   void keepFocus();
   } else if (res.state === 'refused') {
    saveNote = { ok: false, text: res.message };
    if (res.path && getNode(tree, res.path)) open = res.path;
@@ -171,9 +172,18 @@
   }
   saving = false;
  };
+ // Saved, Save turns off and would drop the focus to the page; the bar's status takes it.
+ let root = $state<HTMLElement>();
+ const keepFocus = async () => {
+  if (document.activeElement !== document.body && !root?.contains(document.activeElement)) return;
+  await tick();
+  if (document.activeElement === document.body || (document.activeElement as HTMLButtonElement | null)?.disabled) {
+   root?.querySelector<HTMLElement>('[data-bar-status]')?.focus();
+  }
+ };
 </script>
 
-<div class="mt-10">
+<div class="mt-10" bind:this={root}>
  {#if loading}
   <p class="text-paper-dim" role="status">Loading the design.</p>
  {:else}
@@ -208,7 +218,7 @@
     {/if}
    {/snippet}
    {#snippet actions()}
-    <Button size="sm" loading={saving} disabled={saving || !dirty || stored === null || !!blocked} onclick={save}>Save</Button>
+    <Button size="sm" loading={saving} disabled={!saving && (!dirty || stored === null || !!blocked)} onclick={save}>Save</Button>
    {/snippet}
   </Workbench>
  {/if}

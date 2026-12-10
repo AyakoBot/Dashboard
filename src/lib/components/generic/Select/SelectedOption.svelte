@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { tick } from 'svelte';
  import type { RChannel, RRole, RUser } from '@ayako/utility';
  import clsx from 'clsx';
 
@@ -30,10 +31,28 @@
  };
 
  /* ponytail: solid role colors only — Folio bans the old animated tri-color gradients */
- const getRoleBackground = (role: RRole): string => {
-  if (role.colors) return intToRgba(role.colors.primary_color, 0.5);
-  if (role.color) return intToRgba(role.color, 0.5);
-  return 'rgba(88, 101, 242, 0.5)';
+ // Colour 0 is a role without colour: it gets the neutral chip, like the grey dot in the list.
+ const roleBackground = (option: Option): string | undefined => {
+  if (!isRole(option)) return undefined;
+  const colour = option.colors?.primary_color || option.color;
+  return colour ? intToRgba(colour, 0.5) : undefined;
+ };
+
+ let chip: HTMLDivElement | null = $state(null);
+
+ // A chip removed from the keyboard hands the focus to the chip before it, or to the field.
+ const remove = async (e: MouseEvent) => {
+  const keyboard = e.detail === 0;
+  const button = e.currentTarget as HTMLButtonElement;
+  const prev = chip?.previousElementSibling?.querySelector('button');
+  const field =
+   chip?.closest<HTMLElement>('[role=combobox]') ??
+   chip?.parentElement?.parentElement?.querySelector<HTMLElement>('[role=combobox]');
+  optionClick(opt);
+  if (!keyboard) return;
+  await tick();
+  if (prev?.isConnected) prev.focus();
+  else if (!button.isConnected) field?.focus();
  };
 
  const getChannelIcon = (channel: RChannel): string => {
@@ -69,15 +88,16 @@
 
 {#if single}
  <!-- The chosen value is part of the box: a tap on it falls through to the box and opens the list. -->
- <span class="text-paper">{name(opt)}</span>
+ <span class="value-single text-paper" title={name(opt)}>{name(opt)}</span>
 {:else}
  <!-- A chip is part of the box too; only its x removes it. -->
  <div
+  bind:this={chip}
   class={clsx(
    'flex flex-row items-center gap-1.5 rounded-sm border border-line px-1.5 py-0.5 text-xs text-paper cursor-pointer',
-   !isRole(opt) && 'bg-plate-3 transition-colors duration-120 hover:bg-plate-4'
+   !roleBackground(opt) && 'bg-plate-3 transition-colors duration-120 hover:bg-plate-4'
   )}
-  style:background={isRole(opt) ? getRoleBackground(opt) : undefined}
+  style:background={roleBackground(opt)}
  >
   {#if isRole(opt)}
    {#if opt.icon_url}
@@ -100,7 +120,7 @@
    type="button"
    class="chip-x focus-ring flex items-center justify-center rounded-sm text-paper-dim hover:text-paper"
    aria-label="Remove {name(opt)}"
-   onclick={() => optionClick(opt)}
+   onclick={remove}
   >
    <span class="i-tabler-x block pointer-events-none select-none" aria-hidden="true"></span>
   </button>
@@ -108,6 +128,17 @@
 {/if}
 
 <style>
+ /* From lg up a long value stays on one line; its full name is in the title. */
+ @media (min-width: 1024px) {
+  .value-single {
+   display: block;
+   min-width: 0;
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+  }
+ }
+
  .chip-x {
   background: transparent;
   border: 0;

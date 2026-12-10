@@ -34,12 +34,13 @@
 
  <div class="flex shrink-0 flex-wrap items-center gap-2">
   <Timestamp time={reminder.endTime} type="R" />
-  <Timestamp time={reminder.endTime} type="f" />
+  <!-- The group heading names the day; the row adds only the time. -->
+  <Timestamp time={reminder.endTime} type="t" />
   <button
    type="button"
    class="btn-danger-quiet px-2 py-1 text-sm"
-   aria-label="Delete"
-   title="Delete"
+   aria-label="Delete reminder: {reminder.reason}"
+   title="Delete reminder"
    disabled={busy}
    onclick={del}
   >

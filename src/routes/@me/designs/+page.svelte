@@ -324,7 +324,11 @@
 </script>
 
 {#snippet tabA()}
- <p class="text-sm text-paper-dim p-4">Panels stay mounted; type here, switch away, come back.</p>
+ <div class="p-4 space-y-3">
+  <p class="text-sm text-paper-dim">Panels stay mounted; type here, switch away, come back.</p>
+  <!-- Rendered in both Tabs specimens, so it is named by aria-label instead of an id. -->
+  <input type="text" class="input-base max-w-xs text-sm" aria-label="Tab panel text" placeholder="Type here" />
+ </div>
 {/snippet}
 {#snippet tabB()}
  <p class="text-sm text-paper-dim p-4">Second panel with a numeric badge on its tab.</p>
@@ -337,7 +341,7 @@
  <title>Design Check · Ayako Dashboard</title>
 </svelte:head>
 
-<div class="p-6 lg:p-10">
+<div class="p-6 lg:pl-6 lg:pr-14 lg:pt-8 lg:pb-16">
  <div class="max-w-4xl">
   <p class="section-label mb-2">Dev · Design check</p>
   <h1 class="font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">

@@ -4,6 +4,7 @@
  import PersonalEmptySprig from '$lib/components/design/PersonalEmptySprig.svelte';
  import PersonalRows from '$lib/components/design/PersonalRows.svelte';
  import type { LinkedApp } from '$lib/scripts/v3.js';
+ import { tick } from 'svelte';
  import type { PageData } from './$types';
 
  const { data }: { data: PageData } = $props();
@@ -36,6 +37,23 @@
  let confirming = $state<string | null>(null);
  let busy = $state(false);
  let notice = $state('');
+
+ // The reveal hands focus to Keep, never to the destructive button; leaving puts it back on Disconnect.
+ const reveal = async (botId: string) => {
+  confirming = botId;
+  await tick();
+  document.getElementById(`keep-${botId}`)?.focus();
+ };
+ const keep = async (botId: string) => {
+  confirming = null;
+  await tick();
+  document.getElementById(`disconnect-${botId}`)?.focus();
+ };
+ const escape = (e: KeyboardEvent, botId: string) => {
+  if (e.key !== 'Escape' || busy) return;
+  e.preventDefault();
+  keep(botId);
+ };
 
  const disconnect = async (app: LinkedApp) => {
   busy = true;
@@ -118,12 +136,13 @@
 
     <div class="flex shrink-0 flex-col items-end gap-2">
      {#if confirming === app.botId}
+      <!-- Keep sits where Disconnect was, so a second click lands on it. -->
       <div class="flex flex-wrap items-center justify-end gap-2">
-       <button type="button" class="btn-ghost px-2.5 py-1 text-xs" disabled={busy} onclick={() => (confirming = null)}>
-        Keep
-       </button>
-       <button type="button" class="btn-danger-quiet px-2.5 py-1 text-xs" disabled={busy} onclick={() => disconnect(app)}>
+       <button type="button" class="btn-danger-quiet px-2.5 py-1 text-xs" disabled={busy} onclick={() => disconnect(app)} onkeydown={(e) => escape(e, app.botId)}>
         Disconnect
+       </button>
+       <button id="keep-{app.botId}" type="button" class="keep btn-ghost px-2.5 py-1 text-xs" disabled={busy} onclick={() => keep(app.botId)} onkeydown={(e) => escape(e, app.botId)}>
+        Keep
        </button>
       </div>
       {#if app.current || app.kind === 'Main'}
@@ -134,10 +153,11 @@
       {/if}
      {:else}
       <button
+       id="disconnect-{app.botId}"
        type="button"
        class="btn-danger-quiet px-2.5 py-1 text-xs"
        disabled={busy}
-       onclick={() => (confirming = app.botId)}
+       onclick={() => reveal(app.botId)}
       >
        Disconnect
       </button>
@@ -157,3 +177,12 @@
   {/if}
  </div>
 </div>
+
+<style>
+ /* Below lg Keep stays first, as the touch layout was tested. */
+ @media (max-width: 1023.98px) {
+  .keep {
+   order: -1;
+  }
+ }
+</style>

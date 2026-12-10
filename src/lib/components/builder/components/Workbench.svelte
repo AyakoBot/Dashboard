@@ -154,12 +154,53 @@
   }
   insertAtCaret(lastField, token);
  };
+
+ // ---- the sticky preview follows the selection within its own scroll box, never the page's
+ const marked = $derived(open && getNode(tree, open) ? open : null);
+ let sideBox = $state<HTMLElement>();
+ let previewBox = $state<HTMLElement>();
+ let previewHeight = $state(0);
+ $effect(() => {
+  if (!marked) return;
+  void tick().then(() => {
+   // Beside the tree the whole side scrolls; above a narrow tree only the preview does.
+   // Stacked below lg, neither scrolls by itself and nothing happens here.
+   const scroller = [sideBox, previewBox].find((b) => b && b.scrollHeight > b.clientHeight);
+   const el = scroller?.querySelector('[data-sel]');
+   if (!scroller || !el) return;
+   // Only the part of the box that is on screen counts: before it sticks, it runs past the window.
+   const rect = scroller.getBoundingClientRect();
+   const top = Math.max(rect.top, 0);
+   // The bottom 8rem stay clear for the bar, as the box itself does once it sticks.
+   const bottom = Math.min(rect.bottom, innerHeight - 128);
+   const at = el.getBoundingClientRect();
+   if (at.top < top || at.height > bottom - top) scroller.scrollTop += at.top - top - 8;
+   else if (at.bottom > bottom) scroller.scrollTop += at.bottom - bottom + 8;
+  });
+ });
+
+ // A sticky element rises no higher than the top of its parent. While the editor starts near the
+ // bottom of the screen the bar would hang half out of it, so from lg up it waits in its place
+ // until the editor has come up far enough.
+ let editorBox = $state<HTMLElement>();
+ let low = $state(false);
+ $effect(() => {
+  if (!editorBox || !matchMedia('(min-width: 1024px)').matches) return;
+  const watch = new IntersectionObserver(
+   ([entry]) => (low = !entry.isIntersecting && entry.boundingClientRect.top > 0),
+   { rootMargin: '0px 0px -128px 0px' }
+  );
+  watch.observe(editorBox);
+  return () => watch.disconnect();
+ });
 </script>
 
-<div class="cb-editor">
+<div class="cb-editor" bind:this={editorBox} style:--cb-top-space="{previewHeight + 16}px">
  <div class="cb-split">
-  <div class="cb-side">
-   <ComponentsPreview {tree} {author} files={shown} selected={open && getNode(tree, open) ? open : null} />
+  <div class="cb-side" bind:this={sideBox}>
+   <div class="cb-preview" bind:this={previewBox} bind:offsetHeight={previewHeight}>
+    <ComponentsPreview {tree} {author} files={shown} selected={marked} />
+   </div>
    {@render side?.(insert)}
    {#if insertNote}<p class="text-sm text-warning" role="status">{insertNote}</p>{/if}
   </div>
@@ -193,7 +234,7 @@
  {/if}
 
  <!-- Stays in view while the editor scrolls, so the outcome of an action is always visible. -->
- <div class="cb-bar panel mt-8 px-4 py-3" class:cb-loose={!actions}>
+ <div class="cb-bar panel mt-8 px-4 py-3" class:cb-loose={!actions || low}>
   <div aria-live="polite">
    {@render notes?.()}
    {#if jsonNote}
@@ -201,7 +242,7 @@
    {/if}
   </div>
   <div class="cb-row flex flex-wrap items-center gap-x-3 gap-y-2">
-   <p class="cb-status text-sm text-paper-dim" role="status">{@render status?.()}</p>
+   <p class="cb-status text-sm text-paper-dim" role="status" tabindex="-1" data-bar-status>{@render status?.()}</p>
    <Button variant="ghost" size="sm" ariaLabel="Copy JSON" disabled={!tree.length} onclick={copy}>
     <span>Copy<span class="cb-json">&nbsp;JSON</span></span>
    </Button>
@@ -238,7 +279,50 @@
   padding-top: 0.75rem;
   min-width: 0;
  }
- /* Wide enough for two columns: the editor on the left, the preview stays in view on the right. */
+ /* Wide enough for two columns: the editor on the left, the preview stays in view on the right.
+    From lg a narrower pane takes two columns too, with a narrower preview. */
+ @media (min-width: 1024px) {
+  @container (min-width: 36rem) {
+   .cb-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+    align-items: start;
+   }
+   .cb-side {
+    order: 2;
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 9rem);
+    overflow-y: auto;
+   }
+  }
+ }
+ /*
+  * From lg, a pane too narrow for two columns (the sidebar and the chat take the rest): the preview
+  * sticks to the top while the tree scrolls under it, as in the embed builder. Phones and tablets
+  * keep the plain stack.
+  */
+ @media (min-width: 1024px) {
+  @container (max-width: 35.99rem) {
+   .cb-split {
+    gap: 1rem;
+   }
+   .cb-side {
+    display: contents;
+   }
+   .cb-preview {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    max-height: 40vh;
+    overflow-y: auto;
+    padding: 0.75rem 0 0.5rem;
+    background: var(--plate-0);
+   }
+   .cb-editor :global(:is(input, textarea, select, button)) {
+    scroll-margin-top: var(--cb-top-space);
+   }
+  }
+ }
  @container (min-width: 50rem) {
   .cb-split {
    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
@@ -257,6 +341,14 @@
   bottom: 0.75rem;
   z-index: 2;
  }
+ /* A bar without an action of its own does not follow the scroll. */
+ .cb-loose {
+  position: static;
+ }
+ /* Focused fields stop clear of the bar. */
+ .cb-editor :global(:is(input, textarea, select)) {
+  scroll-margin-bottom: 6rem;
+ }
  .cb-status {
   margin-right: auto;
  }
@@ -264,14 +356,10 @@
   display: contents;
  }
  /* Below lg: the editor comes first, the status gets a line of its own above one row of buttons
-    with Save on the right, and focused fields stop clear of the bar. A bar without an action of
-    its own does not follow the scroll. */
+    with Save on the right. */
  @media (max-width: 1023.98px) {
   .cb-side {
    order: 2;
-  }
-  .cb-editor :global(:is(input, textarea, select)) {
-   scroll-margin-bottom: 6rem;
   }
   .cb-row {
    row-gap: 0;
@@ -286,9 +374,6 @@
   .cb-actions {
    display: flex;
    margin-left: auto;
-  }
-  .cb-loose {
-   position: static;
   }
  }
  @container (max-width: 20rem) {

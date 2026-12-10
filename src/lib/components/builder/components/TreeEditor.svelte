@@ -105,6 +105,67 @@
   await tick();
   editor?.scrollIntoView({ block: 'start' });
  };
+ // Focus moves only from lg up: below it a focused field would open the on-screen keyboard.
+ const desk = () => matchMedia('(min-width: 1024px)').matches;
+ let outline = $state<HTMLElement>();
+ const focusRow = async (path: string | null) => {
+  await tick();
+  outline?.querySelector<HTMLElement>(`[data-path="${path}"]`)?.focus();
+ };
+ /** A new component: its panel comes into view clear of the bar, with its first field focused. */
+ const revealNew = async () => {
+  if (!desk()) return reveal();
+  await tick();
+  if (!editor) return;
+  const at = editor.getBoundingClientRect();
+  if (at.top < 0 || at.top > innerHeight * 0.4) editor.scrollIntoView({ block: 'start' });
+  // A kind without a field of its own (a row, a section) focuses its first button.
+  (
+   editor.querySelector<HTMLElement>('input:not([type=checkbox]), textarea, select, [role=switch]') ??
+   editor.querySelector<HTMLElement>('button:not(:disabled)')
+  )?.focus({ preventScroll: true });
+ };
+ // Move and Remove keep the focus in the editor: at an edge on the other arrow, after a removal
+ // on the outline row of the component that took its place.
+ let tools = $state<HTMLElement>();
+ const move = async (result: Result | null, offset: -1 | 1) => {
+  apply(result);
+  if (!desk() || !result?.ok) return;
+  await tick();
+  const [first, second] = offset < 0 ? ['Move up', 'Move down'] : ['Move down', 'Move up'];
+  const ahead = tools?.querySelector<HTMLButtonElement>(`[aria-label="${first}"]`);
+  const back = tools?.querySelector<HTMLButtonElement>(`[aria-label="${second}"]`);
+  if (ahead && !ahead.disabled) ahead.focus();
+  else if (back && !back.disabled) back.focus();
+  else void focusRow(selected);
+ };
+ const remove = (path: string) => {
+  const at = entries.findIndex((entry) => entry.path === path);
+  const result = removeNode(tree, path);
+  apply(result);
+  if (!desk() || !result.ok) return;
+  const left = flatten(result.tree);
+  selected = left[Math.min(at, left.length - 1)]?.path ?? null;
+  void focusRow(selected);
+ };
+ /** Alt+ArrowUp and Alt+ArrowDown on an outline row move that component. */
+ const rowKeys = (event: KeyboardEvent, path: string) => {
+  if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+  event.preventDefault();
+  const result = moveNode(tree, path, event.key === 'ArrowUp' ? -1 : 1);
+  apply(result);
+  if (result.ok) void focusRow(selected);
+ };
+ /** Arrow keys in a radio group: the value to check next, focused; null for any other key. */
+ const radioKeys = <V,>(event: KeyboardEvent, values: V[], at: number) => {
+  const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number>)[event.key];
+  if (!step || event.altKey || event.ctrlKey || event.metaKey) return null;
+  event.preventDefault();
+  const to = (at + step + values.length) % values.length;
+  const group = (event.currentTarget as HTMLElement).parentElement;
+  void tick().then(() => group?.querySelectorAll<HTMLElement>('[role=radio]')[to]?.focus());
+  return values[to];
+ };
 
  // Where a new component goes. Follows the selection, until the user picks another place.
  const spots = $derived(placements(tree, selected));
@@ -238,11 +299,13 @@
  {/each}
 
  {#if entries.length}
-  <ul class="mt-3 border-y border-line">
+  <ul class="mt-3 border-y border-line" bind:this={outline}>
    {#each entries as entry (entry.path)}
+    {@const about = summary(entry.node)}
     <li>
      <button
       type="button"
+      data-path={entry.path}
       class="w-full flex items-baseline gap-2 py-1.5 pr-3 text-left text-sm text-paper-dim hover:bg-plate-3 hover:text-paper aria-[current=true]:bg-plate-3 aria-[current=true]:text-paper focus-ring"
       style="padding-left: {0.75 + entry.depth * 1.1}rem"
       aria-current={entry.path === selected}
@@ -250,9 +313,10 @@
        selected = entry.path;
        void reveal();
       }}
+      onkeydown={(e) => rowKeys(e, entry.path)}
      >
       <span class="shrink-0 font-500 text-paper">{kindNames[entry.node.type]}</span>
-      <span class="truncate">{summary(entry.node)}</span>
+      {#if about !== kindNames[entry.node.type]}<span class="truncate">{about}</span>{/if}
       {#if flagged.has(entry.path)}
        <span class="i-tabler-alert-triangle ml-auto shrink-0 self-center text-warning" role="img" aria-label="Needs attention"></span>
       {/if}
@@ -268,13 +332,18 @@
   <p id="{uid}-add" class="section-label">Add a component</p>
   {#if spots.length > 1}
    <div class="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="{uid}-add">
-    {#each spots as place (place.where)}
+    {#each spots as place, i (place.where)}
      <button
       type="button"
       role="radio"
       aria-checked={place.where === where}
+      tabindex={place.where === where ? 0 : -1}
       class="px-3 py-1 rounded-[0.35rem_1rem_0.35rem_1rem] border border-line text-sm text-paper-dim hover:bg-plate-3 hover:text-paper aria-[checked=true]:bg-plate-3 aria-[checked=true]:text-paper aria-[checked=true]:border-line-strong focus-ring"
       onclick={() => (where = place.where)}
+      onkeydown={(e) => {
+       const next = radioKeys(e, spots.map((candidate) => candidate.where), i);
+       if (next) where = next;
+      }}
      >
       {spotLabel(place)}
      </button>
@@ -286,7 +355,7 @@
     <Button variant="secondary" size="xs" onclick={() => {
       const result = addNode(tree, spot.parent, kind, spot.index, !!attach);
       apply(result);
-      if (result.ok) void reveal();
+      if (result.ok) void revealNew();
      }}>
      {addKinds[kind]}
     </Button>
@@ -307,14 +376,14 @@
  <section bind:this={editor} class="cb-node mt-6 panel-2 p-4" aria-labelledby="{uid}-node">
   <div class="flex flex-wrap items-center justify-between gap-2">
    <h3 id="{uid}-node" class="font-display text-lg font-600 text-paper">{kindNames[node.type]}</h3>
-   <div class="flex gap-1">
-    <Button variant="ghost" size="sm" ariaLabel="Move up" disabled={!up?.ok} onclick={() => apply(up)}>
+   <div class="flex gap-1" bind:this={tools}>
+    <Button variant="ghost" size="sm" ariaLabel="Move up" disabled={!up?.ok} onclick={() => move(up, -1)}>
      <span class="i-tabler-arrow-up" aria-hidden="true"></span>
     </Button>
-    <Button variant="ghost" size="sm" ariaLabel="Move down" disabled={!down?.ok} onclick={() => apply(down)}>
+    <Button variant="ghost" size="sm" ariaLabel="Move down" disabled={!down?.ok} onclick={() => move(down, 1)}>
      <span class="i-tabler-arrow-down" aria-hidden="true"></span>
     </Button>
-    <Button variant="ghost" size="sm" disabled={isAccessory(path)} onclick={() => apply(removeNode(tree, path))}>
+    <Button variant="ghost" size="sm" disabled={isAccessory(path)} onclick={() => remove(path)}>
      Remove
     </Button>
    </div>
@@ -424,13 +493,18 @@
     <div class="mt-3">
      <p id="{uid}-style" class="font-500 text-paper">Style</p>
      <div class="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="{uid}-style">
-      {#each styles as option (option.value)}
+      {#each styles as option, i (option.value)}
        <button
         type="button"
         role="radio"
         aria-checked={node.style === option.value}
+        tabindex={node.style === option.value ? 0 : -1}
         class="px-3 py-1 rounded-[0.35rem_1rem_0.35rem_1rem] border border-line text-sm text-paper-dim hover:bg-plate-3 hover:text-paper aria-[checked=true]:bg-plate-3 aria-[checked=true]:text-paper aria-[checked=true]:border-line-strong focus-ring"
         onclick={() => restyleButton(tree, node, option.value)}
+        onkeydown={(e) => {
+         const next = radioKeys(e, styles.map((candidate) => candidate.value), i);
+         if (next !== null) restyleButton(tree, node, next);
+        }}
        >
         {option.label}
        </button>

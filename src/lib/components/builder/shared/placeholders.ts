@@ -74,16 +74,26 @@ export const isPlaceholder = (text: string) => wholeToken.test(text.trim());
  * The name of a placeholder that fills a whole image value although the feature cannot turn it
  * into an image. null when the value is fine, no feature is chosen or the API does not say.
  */
-export const notMediaPlaceholder = (value: string, group: PlaceholderGroup | null): string | null => {
+export const notMediaPlaceholder = (
+ value: string,
+ group: PlaceholderGroup | null
+): string | null => {
  if (!group?.media || !isPlaceholder(value)) return null;
  const name = splitPlaceholders(value.trim())[0]?.placeholder ?? null;
  return name && !group.media.includes(name) ? name : null;
 };
 
-/** Puts a token where the caret last was in a text field, and tells Svelte's bind:value. */
+/**
+ * Puts a token where the caret last was in a text field, and tells Svelte's bind:value.
+ * insertText goes through the browser's own editing, so Ctrl+Z takes the token back out.
+ */
 export const insertAtCaret = (el: HTMLInputElement | HTMLTextAreaElement, text: string) => {
  const start = el.selectionStart ?? el.value.length;
- el.setRangeText(text, start, el.selectionEnd ?? start, 'end');
- el.dispatchEvent(new Event('input', { bubbles: true }));
+ const end = el.selectionEnd ?? start;
  el.focus();
+ el.setSelectionRange(start, end);
+ // ponytail: execCommand is deprecated but still the only way into the undo stack.
+ if (document.execCommand('insertText', false, text)) return;
+ el.setRangeText(text, start, end, 'end');
+ el.dispatchEvent(new Event('input', { bubbles: true }));
 };

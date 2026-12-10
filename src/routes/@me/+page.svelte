@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { onMount } from 'svelte';
  import { fly } from 'svelte/transition';
  import Bloom from '$lib/components/design/Bloom.svelte';
  import { getGuildIconUrl } from '$lib/utils/discord.js';
@@ -41,10 +42,16 @@
  ].filter((action) => action.href !== '/@me/short-urls' || data.shortUrlAccess)
  );
 
- // ponytail: init-time localStorage read, same pattern as NavigationSidebar;
- // both utils are SSR-safe and this page never mutates the stored lists.
- const favoriteIds = getFavoriteServers();
- const recentVisits = getRecentServers();
+ // The lists live in localStorage, which the server cannot read: they are read after mount, so the
+ // server's HTML never holds the empty sentence that hydration would then swap for the list.
+ let favoriteIds = $state(new Set<string>());
+ let recentVisits = $state<ReturnType<typeof getRecentServers>>([]);
+ let storageRead = $state(false);
+ onMount(() => {
+  favoriteIds = getFavoriteServers();
+  recentVisits = getRecentServers();
+  storageRead = true;
+ });
 
  const guilds = $derived(data.guilds ?? []);
 
@@ -151,6 +158,8 @@
     </p>
     <p class="coarse-only mt-2 text-xs text-paper-faint">All servers: the search seal opens the server picker.</p>
    {:else}
+    <!-- Until storage is read the sentence only holds its place. -->
+    <div class={[!storageRead && 'invisible']} aria-hidden={!storageRead}>
     <p class="fine-only mt-4 text-sm text-paper-dim">
      No favorite or recent servers yet. Press <kbd class="kbd-key">Ctrl K</kbd> to open the server
      picker.
@@ -158,6 +167,7 @@
     <p class="coarse-only mt-4 text-sm text-paper-dim">
      No favorite or recent servers yet. The search seal opens the server picker.
     </p>
+    </div>
    {/if}
   </section>
 
@@ -177,7 +187,7 @@
      <kbd class="kbd-key">g r</kbd>
      <span>reminders</span>
      <kbd class="kbd-key">g s</kbd>
-     <span>settings</span>
+     <span>API access</span>
     </span>
     <span class="flex items-center gap-4 sm:ml-auto">
      <a

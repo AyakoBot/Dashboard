@@ -2,7 +2,7 @@
  /**
   * One v3 settings field, edited by kind. Each change saves on its own through the settings
   * bridge (validate, transform, persist, onChange in Service). Simple kinds are edited inline;
-  * members, emojis and messages use the editors in ./editors. Secret fields never reach the
+  * members, emojis (one or a list) and messages use the editors in ./editors. Secret fields never reach the
   * browser and point to /settings in Discord, as do kinds without a web editor, which show
   * their current value read-only.
   */
@@ -30,6 +30,7 @@
   bot = null,
   bots = null,
   note = '',
+  jumps = [],
   idPrefix = 'f',
   onsave,
   onsecret
@@ -47,6 +48,8 @@
   /** The server's stored bots; null while the API cannot take secrets, which keeps the field read-only. */
   bots?: GuildBot[] | null;
   note?: string;
+  /** Other fields the refusal names; each opens its section and takes the focus. */
+  jumps?: { label: string; go: () => void }[];
   /** Keeps element ids apart where a second set of fields sits on the same page. */
   idPrefix?: string;
   onsave: (value: unknown) => void;
@@ -83,6 +86,7 @@
    case 'users':
     return 'member';
    case 'emote':
+   case 'emotes':
     return 'emote';
    case 'message':
     return 'message';
@@ -93,6 +97,22 @@
 
  const ids = $derived(
   (Array.isArray(value) ? value : value === null || value === undefined || value === '' ? [] : [value]).map(String)
+ );
+
+ // Roles the field refuses, as the bot lists them: the server's own @everyone role, and roles
+ // that belong to a bot or an integration. A stored one stays visible so it can be removed.
+ const excluded = $derived((field as { excludedRoles?: string[] }).excludedRoles ?? []);
+ // The limits the bot states for a field, where it states any: the input holds a value to them
+ // before a save is tried. Durations are typed as text, so theirs stay with the bot's refusal.
+ const limit = $derived(field as { min?: number; max?: number; step?: number; maxLength?: number });
+ // A write-only value is stored and never sent back, so its field starts empty whether or not one is set.
+ const writeOnly = $derived(!!(field as { writeOnly?: boolean }).writeOnly);
+ const pickable = $derived(
+  roles.filter(
+   (r) =>
+    ids.includes(r.id) ||
+    !((excluded.includes('everyone') && r.id === r.guild_id) || (excluded.includes('managed') && r.managed))
+  )
  );
 
  // ---- duration: stored in seconds (or milliseconds when field.ms), typed as "1d 2h 30m"
@@ -111,7 +131,7 @@
    if (n) out.push(`${n}${unit}`);
    rest -= n * size;
   }
-  return out.join(' ');
+  return out.join(' ') || '0s';
  };
  const parseDuration = (text: string): number | null => {
   const t = text.trim();
@@ -119,11 +139,13 @@
   if (/^\d+$/.test(t)) return Number(t);
   let total = 0;
   let matched = false;
-  for (const m of t.matchAll(/(\d+(?:\.\d+)?)\s*([wdhms])/gi)) {
+  const pair = /(\d+(?:\.\d+)?)\s*([wdhms])/gi;
+  for (const m of t.matchAll(pair)) {
    matched = true;
    total += Number(m[1]) * units.find(([u]) => u === m[2].toLowerCase())![1];
   }
-  return matched ? Math.round(total) : NaN;
+  // Leftovers such as "1h30" or "-3h" make the whole text unreadable.
+  return matched && !t.replace(pair, '').trim() ? Math.round(total) : NaN;
  };
 
  const initialText = $derived.by(() => {
@@ -140,31 +162,65 @@
 
  // Set by a change event, which fires before the blur that ends the same edit.
  let changed = false;
+ // Typed into since the last commit.
+ let edited = false;
+ // The refusal shown no longer applies: the draft was edited back to the stored value.
+ let dismissed = $state(false);
+ const shownError = $derived(localError || (dismissed ? '' : error));
+ const save = (v: unknown) => {
+  dismissed = false;
+  onsave(v);
+ };
  const commitText = () => {
   changed = true;
   localError = '';
-  if (draft === initialText) return;
+  const typed = edited;
+  edited = false;
+  if (draft === initialText) {
+   // Emptying what was typed into a write-only field clears the stored value.
+   if (writeOnly && typed && draft === '') return save(null);
+   if (error && typed) dismissed = true;
+   return;
+  }
   if (kind === 'number') {
-   if (draft.trim() === '') return onsave(null);
+   if (draft.trim() === '') return save(null);
    const n = Number(draft);
    if (Number.isNaN(n)) return (localError = 'Enter a number.');
-   return onsave(n);
+   return save(n);
   }
   if (kind === 'duration') {
    const seconds = parseDuration(draft);
    if (seconds !== null && Number.isNaN(seconds)) return (localError = 'Use a duration like 90s, 15m or 1d 2h.');
-   return onsave(seconds === null ? null : field.ms ? seconds * 1000 : seconds);
+   return save(seconds === null ? null : field.ms ? seconds * 1000 : seconds);
   }
   if (kind === 'strings') {
-   return onsave(draft.split('\n').map((l) => l.trim()).filter(Boolean));
+   return save(draft.split('\n').map((l) => l.trim()).filter(Boolean));
   }
-  onsave(draft === '' ? null : draft);
+  save(draft === '' ? null : draft);
  };
- // A refused value left as it was is sent again when the field is left again, for example once the
- // connection is back. Only the typed fields: their draft survives a refusal.
+ // A value refused while offline is sent again when the field is left again, once the connection
+ // is back. Only the typed fields: their draft survives a refusal. Other refusals wait for an edit.
+ let offline = false;
+ $effect(() => {
+  offline = !!error && !navigator.onLine;
+ });
+ const typedKind = $derived(['string', 'number', 'duration', 'strings'].includes(kind));
  const retry = () => {
-  if (!changed && error && ['string', 'number', 'duration', 'strings'].includes(kind)) commitText();
+  if (!changed && offline && error && typedKind) commitText();
   changed = false;
+  // A change that ends with the draft back where it was fires no change event.
+  if (edited && typedKind) commitText();
+ };
+ const keys = (e: KeyboardEvent) => {
+  if (e.key === 'Escape') {
+   // Back at the stored value, whether the refused text is still there or was already erased.
+   if (error && (draft !== initialText || edited)) dismissed = true;
+   draft = initialText;
+   localError = '';
+   edited = false;
+  }
+  // Enter on an unchanged value fires no change event; in a refused field it sends the value again.
+  if (e.key === 'Enter' && !edited && shownError && e.currentTarget instanceof HTMLInputElement) commitText();
  };
 
  const channelOptions = $derived.by(() => {
@@ -173,7 +229,10 @@
   return types ? channels.filter((c) => types.includes(c.type)) : channels;
  });
 
- const encoded = $derived((field.options ?? []).map((o) => `${o.value}|||${o.label}`));
+ // value|||label, then |||description when there is one (OptionDisplay shows it as a second line).
+ const encoded = $derived(
+  (field.options ?? []).map((o) => `${o.value}|||${o.label}${o.description ? `|||${o.description}` : ''}`)
+ );
  const decode = (opts: string[]) => opts.map((o) => o.split('|||')[0]);
 
  const pick = (picked: string[]) => {
@@ -193,8 +252,9 @@
  };
 </script>
 
-<div class="field py-3.5 border-t border-line">
- <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<div class="field py-3.5 border-t border-line" class:toggle={kind === 'boolean'}>
+ <!-- "Saving" and "Saved" end where the control ends. -->
+ <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 lg:max-w-lg">
   <label for={id} class="font-500 text-paper">{field.label}</label>
   {#if saving || saved}
    <!-- One live region for both words, so "Saved" is announced when it replaces "Saving". -->
@@ -228,16 +288,20 @@
    <Switch name={id} label={field.label} checked={value === true} onchange={(checked) => onsave(checked)} />
   {:else if kind === 'string'}
    {#if field.multiline}
-    <textarea {id} class="input-base min-h-24" value={draft} oninput={(e) => (draft = e.currentTarget.value)} onchange={commitText}></textarea>
+    <textarea {id} class="input-base min-h-24" maxlength={limit.maxLength} aria-invalid={shownError ? 'true' : undefined} aria-describedby={shownError ? `${id}-error` : undefined} value={draft} oninput={(e) => ((draft = e.currentTarget.value), (edited = true))} onchange={commitText} onkeydown={keys}></textarea>
    {:else}
-    <input {id} class="input-base" value={draft} oninput={(e) => (draft = e.currentTarget.value)} onchange={commitText} />
+    <input {id} class="input-base" maxlength={limit.maxLength} aria-invalid={shownError ? 'true' : undefined} aria-describedby={shownError ? `${id}-error` : undefined} value={draft} oninput={(e) => ((draft = e.currentTarget.value), (edited = true))} onchange={commitText} onkeydown={keys} />
+   {/if}
+   {#if writeOnly}
+    <!-- The stored value is not shown, so there is nothing to empty: this clears it. -->
+    <button type="button" class="link-quiet mt-1.5 text-sm" aria-label="Clear {field.label}" disabled={saving} onclick={() => ((draft = ''), (localError = ''), (edited = false), save(null))}>Clear</button>
    {/if}
   {:else if kind === 'number'}
-   <input {id} type="number" class="input-base" value={draft} oninput={(e) => (draft = e.currentTarget.value)} onchange={commitText} />
+   <input {id} type="number" class="input-base" min={limit.min} max={limit.max} step={limit.step} aria-invalid={shownError ? 'true' : undefined} aria-describedby={shownError ? `${id}-error` : undefined} value={draft} oninput={(e) => ((draft = e.currentTarget.value), (edited = true))} onchange={commitText} onkeydown={keys} />
   {:else if kind === 'duration'}
-   <input {id} class="input-base font-mono" placeholder="e.g. 15m or 1d 2h" value={draft} oninput={(e) => (draft = e.currentTarget.value)} onchange={commitText} />
+   <input {id} class="input-base font-mono" placeholder="e.g. 15m or 1d 2h" aria-invalid={shownError ? 'true' : undefined} aria-describedby={shownError ? `${id}-error` : undefined} value={draft} oninput={(e) => ((draft = e.currentTarget.value), (edited = true))} onchange={commitText} onkeydown={keys} />
   {:else if kind === 'strings'}
-   <textarea {id} class="input-base min-h-24" placeholder="One per line" value={draft} oninput={(e) => (draft = e.currentTarget.value)} onchange={commitText}></textarea>
+   <textarea {id} class="input-base min-h-24" placeholder={field.description ? undefined : 'One per line'} aria-invalid={shownError ? 'true' : undefined} aria-describedby={shownError ? `${id}-error` : undefined} value={draft} oninput={(e) => ((draft = e.currentTarget.value), (edited = true))} onchange={commitText} onkeydown={keys}></textarea>
   {:else if kind === 'channel'}
    <Select
     type="Channel"
@@ -247,7 +311,7 @@
     selectedOptions={channels.filter((c) => ids.includes(c.id))}
     maxOpts={many ? 25 : 1}
     minOpts={0}
-    required={false}
+    required={!!field.required && ids.length > 0}
     searchable
     onupdate={(picked) => pick(picked.map((c) => c.id))}
    />
@@ -256,11 +320,11 @@
     type="Role"
     {id}
     label={field.label}
-    options={roles}
+    options={pickable}
     selectedOptions={roles.filter((r) => ids.includes(r.id))}
     maxOpts={many ? 25 : 1}
     minOpts={0}
-    required={false}
+    required={!!field.required && ids.length > 0}
     searchable
     onupdate={(picked) => pick(picked.map((r) => r.id))}
    />
@@ -273,7 +337,7 @@
     selectedOptions={encoded.filter((o) => ids.includes(o.split('|||')[0]))}
     maxOpts={many ? encoded.length : 1}
     minOpts={0}
-    required={false}
+    required={!!field.required && ids.length > 0}
     searchable
     onupdate={(picked) => pick(decode(picked))}
    />
@@ -296,8 +360,15 @@
  </div>
 
  <!-- EmojiInput prints its own error line. -->
- {#if (localError || error) && kind !== 'emote'}
-  <p class="mt-1.5 text-sm text-danger" role="alert" use:reveal>{localError || error}</p>
+ {#if shownError && kind !== 'emote'}
+  <p id="{id}-error" class="mt-1.5 text-sm text-danger" role="alert" use:reveal>{shownError}</p>
+  {#if error && shownError === error && jumps.length}
+   <p class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+    {#each jumps as jump (jump.label)}
+     <button type="button" class="link-quiet" onclick={jump.go}>{jump.label}</button>
+    {/each}
+   </p>
+  {/if}
  {/if}
  {#if field.help}
   <details class="mt-1.5 text-sm text-paper-dim">
@@ -312,6 +383,23 @@
  @media (pointer: coarse) {
   summary {
    padding-block: 0.625rem;
+  }
+ }
+ /* A refused value marks its field. */
+ [aria-invalid='true'] {
+  border-color: var(--danger);
+ }
+ /* Both labels of a switch toggle it. */
+ .toggle label {
+  cursor: pointer;
+  transition: color 200ms var(--ease-organic);
+ }
+ @media (hover: hover) {
+  .toggle > div > label:hover {
+   color: var(--accent);
+  }
+  .toggle > label:hover {
+   color: var(--paper);
   }
  }
  /* "Saved" comes in with its leaf and fades by itself; the page removes it shortly after. */

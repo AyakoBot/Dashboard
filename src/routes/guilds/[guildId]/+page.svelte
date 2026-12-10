@@ -11,7 +11,7 @@
  import NotJoined from '$lib/components/guild/NotJoined.svelte';
  import type { GuildBot } from '$lib/scripts/v3.js';
  import { pluginsOf, refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
- import { pluginState } from '$lib/utils/settingsNav.js';
+ import { isEnabled } from '$lib/utils/settingsNav.js';
  import type { PageData } from './$types';
 
  const { data }: { data: PageData } = $props();
@@ -22,13 +22,27 @@
  const plugins = $derived(loaded ?? []);
  let retrying = $state(false);
  const retry = async () => {
+  if (retrying) return;
   retrying = true;
   await refreshPlugins(guild.id);
   retrying = false;
  };
- const running = $derived(plugins.filter((p) => pluginState(p) === 'grown'));
- const switchedOff = $derived(plugins.filter((p) => pluginState(p) === 'out' && p.rows > 0));
- const notSetUp = $derived(plugins.filter((p) => pluginState(p) === 'out' && p.rows === 0));
+ // Features and their extras, as the sidebar lists them. An extra has no entry count, and its state
+ // only in newer API builds: without one it is left out, as the sidebar leaves its mark plain.
+ const features = $derived(
+  plugins
+   .flatMap((p) => [
+    { setting: p.setting, title: p.title, tag: '', on: isEnabled(p), rows: p.rows, entries: p.multiRow ? p.rows : 0 },
+    ...p.extras.flatMap((e) =>
+     'enabled' in e ? [{ setting: e.setting, title: e.title, tag: p.title, on: e.enabled === true, rows: 1, entries: 0 }] : []
+    )
+   ])
+   .sort((a, b) => a.title.localeCompare(b.title))
+ );
+ const running = $derived(features.filter((f) => f.on));
+ // One group for everything that is off: opening a feature stores its default settings, so a
+ // stored row no longer tells a set-up feature from one that was only looked at.
+ const switchedOff = $derived(features.filter((f) => !f.on));
  // Only the feature bots known to be here: a false `present` is no proof of absence.
  const bots = $derived(
   [...new Map(plugins.filter((p) => p.bot?.present).map((p) => [p.bot!.key, p])).values()].sort((a, b) =>
@@ -58,7 +72,7 @@
  const sentence = $derived(
   loaded === null
    ? 'The feature list could not be loaded'
-   : `${members ? `${members.toLocaleString('en')} members, ` : ''}${running.length} of ${plugins.length} features running`
+   : `${members ? `${members.toLocaleString('en')} members, ` : ''}${running.length} of ${features.length} features running`
  );
 </script>
 
@@ -80,7 +94,14 @@
  </h1>
  <p class="relative mt-2.5 font-display italic text-xl text-paper-dim">{sentence}.</p>
  {#if loaded === null}
-  <button type="button" class="btn-secondary relative mt-4 px-4 py-2 text-sm" disabled={retrying} onclick={retry}>
+  <!-- aria-disabled, so a keyboard user keeps focus on it while the list is read again. -->
+  <button
+   type="button"
+   class="btn-secondary relative mt-4 px-4 py-2 text-sm"
+   aria-disabled={retrying}
+   aria-busy={retrying}
+   onclick={retry}
+  >
    Try again
   </button>
  {/if}
@@ -103,8 +124,13 @@
    <ol class="index">
     {#each running as p (p.setting)}
      <li class="row">
-      <a href="{baseURL}/{p.setting}" class="font-display text-[1.0625rem] font-600 text-paper hover:text-accent-bright focus-ring">{p.title}</a>
-      <span class="text-[0.95rem] text-paper-dim">{p.multiRow && p.rows ? `${p.rows} ${p.rows === 1 ? 'entry' : 'entries'}` : 'On'}</span>
+      <a href="{baseURL}/{p.setting}" class="font-display text-[1.0625rem] font-600 text-paper hover:text-accent-bright focus-ring"
+       >{p.title}{#if p.tag}{' '}<span
+         class="font-mono text-[0.625rem] font-400 uppercase tracking-[0.1em] text-paper-faint ml-1.5 whitespace-nowrap"
+         aria-hidden="true">{p.tag}</span
+        ><span class="sr-only"> (part of {p.tag})</span>{/if}</a
+      >
+      <span class="text-[0.95rem] text-paper-dim">{p.entries ? `${p.entries} ${p.entries === 1 ? 'entry' : 'entries'}` : 'On'}</span>
      </li>
     {/each}
    </ol>
@@ -117,7 +143,7 @@
    <ul class="border-t border-solid border-plate-4">
     {#each customBots as bot (bot.id)}
      <li class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-solid border-plate-4 py-2.5">
-      <span class="inline-flex min-w-0 items-center gap-2.5 sm:w-52">
+      <span class="inline-flex min-w-0 items-center gap-2.5 sm:w-52 lg:w-auto lg:max-w-full">
        {#if bot.avatarUrl}
         <img src={bot.avatarUrl} alt="" width="28" height="28" class="h-7 w-7 shrink-0 rounded-full object-cover" />
        {:else}
@@ -125,7 +151,7 @@
          <span class="i-tabler-robot text-sm" aria-hidden="true"></span>
         </span>
        {/if}
-       <span class="truncate font-display text-[1.0625rem] font-600 text-paper">{bot.name ?? bot.id}</span>
+       <span class="truncate font-display text-[1.0625rem] font-600 text-paper" title={bot.name ?? bot.id}>{bot.name ?? bot.id}</span>
       </span>
       <span class="flex flex-wrap gap-1.5">
        {#each bot.plugins as p (p.setting + '/' + p.rowId)}
@@ -145,21 +171,17 @@
 
  {#if switchedOff.length}
   <section class="relative mt-10" aria-labelledby="l-off">
-   <h2 id="l-off" class="section-label mb-3">Switched off · {switchedOff.length}</h2>
+   <h2 id="l-off" class="section-label mb-3">Off · {switchedOff.length}</h2>
    <ul class="cols">
     {#each switchedOff as p (p.setting)}
-     <li><a href="{baseURL}/{p.setting}" class="link-quiet">{p.title}</a></li>
-    {/each}
-   </ul>
-  </section>
- {/if}
-
- {#if notSetUp.length}
-  <section class="relative mt-10" aria-labelledby="l-notsetup">
-   <h2 id="l-notsetup" class="section-label mb-3">Not set up · {notSetUp.length}</h2>
-   <ul class="cols">
-    {#each notSetUp as p (p.setting)}
-     <li><a href="{baseURL}/{p.setting}" class="link-quiet">{p.title}</a></li>
+     <li>
+      <a href="{baseURL}/{p.setting}" class="link-quiet"
+       >{p.title}{#if p.tag}{' '}<span
+         class="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-paper-faint ml-1.5 whitespace-nowrap"
+         aria-hidden="true">{p.tag}</span
+        ><span class="sr-only"> (part of {p.tag})</span>{/if}</a
+      >
+     </li>
     {/each}
    </ul>
   </section>

@@ -58,10 +58,12 @@
      >
       <span class="i-tabler-info-circle block" aria-hidden="true"></span>
      </button>
-     <span
+     <!-- The name labels its switch, so a click on it toggles the permission too. -->
+     <label
+      for={scope.scope}
       class={[OAuth2Scopes.Identify, OAuth2Scopes.Guilds].includes(scope.scope)
        ? 'flex-1 min-w-0 font-500 opacity-45'
-       : 'flex-1 min-w-0 font-500'}>{scope.name}</span
+       : 'flex-1 min-w-0 font-500 cursor-pointer'}>{scope.name}</label
      >
 
      <Switch

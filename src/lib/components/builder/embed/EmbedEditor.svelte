@@ -155,12 +155,38 @@
  // ---- the sticky bar: a focused control scrolls to just above it
  let bar = $state<HTMLElement | null>(null);
  let barHeight = $state(0);
+ // On a desktop too narrow for two columns the preview sticks to the top instead (see the style block).
+ let preview = $state<HTMLElement | null>(null);
+ let previewHeight = $state(0);
  // Chrome scrolls a focused textarea to its caret and ignores scroll-margin, so this catches it.
  const clearBar = (e: FocusEvent) => {
   const el = e.target;
   if (!(el instanceof HTMLElement) || !bar) return;
-  if (el.getBoundingClientRect().bottom > bar.getBoundingClientRect().top)
-   el.scrollIntoView({ block: 'nearest' });
+  const box = el.getBoundingClientRect();
+  const under =
+   preview && getComputedStyle(preview).position === 'sticky'
+    ? box.top < preview.getBoundingClientRect().bottom
+    : false;
+  if (box.bottom > bar.getBoundingClientRect().top || under) el.scrollIntoView({ block: 'nearest' });
+ };
+
+ // Tab follows the picture: beside the form the preview column comes second in the source, and
+ // stacked above the form it comes first. The grid places both either way (see the style block).
+ let split = $state<HTMLElement | null>(null);
+ let side = $state<HTMLElement | null>(null);
+ let width = $state(0);
+ $effect(() => {
+  void width;
+  if (!split || !side) return;
+  const beside = getComputedStyle(side).position === 'sticky';
+  if (beside !== (split.lastElementChild === side)) split[beside ? 'append' : 'prepend'](side);
+ });
+
+ // Ctrl+S (Cmd+S) saves the open design instead of saving the web page.
+ const saveKey = (e: KeyboardEvent) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 's') return;
+  e.preventDefault();
+  if (!loading && dirty) void save();
  };
 
  // ---- placeholders go to the caret of the text field that last had focus
@@ -186,7 +212,9 @@
  };
 </script>
 
-<div class="eb-editor mt-10">
+<svelte:window onkeydown={saveKey} />
+
+<div class="eb-editor mt-10" bind:clientWidth={width}>
  {#if loading}
   <p class="text-paper-dim" role="status">Loading the design.</p>
  {:else}
@@ -204,14 +232,22 @@
   {/if}
 
   <!-- Focused controls stop above the sticky bar instead of under it. -->
-  <div class="eb-split" style:--eb-bar-space="{barHeight + 24}px" onfocusin={clearBar}>
-   <div class="eb-side">
-    <EmbedPreview {draft} />
+  <div
+   class="eb-split"
+   style:--eb-bar-space="{barHeight + 24}px"
+   style:--eb-top-space="{previewHeight + 16}px"
+   onfocusin={clearBar}
+   bind:this={split}
+  >
+   <div class="eb-side" bind:this={side}>
+    <div class="eb-preview" bind:this={preview} bind:offsetHeight={previewHeight}>
+     <EmbedPreview {draft} />
+    </div>
     <EmbedJson bind:draft />
     <PlaceholderPanel {groups} bind:selected oninsert={insert} />
     {#if insertNote}<p class="text-sm text-warning" role="status">{insertNote}</p>{/if}
    </div>
-   <div class="min-w-0" onfocusin={remember}>
+   <div class="eb-main min-w-0" onfocusin={remember}>
     <EmbedForm bind:draft {group} />
    </div>
   </div>
@@ -263,7 +299,7 @@
 
 <style>
  .eb-editor {
-  container-type: inline-size;
+  container: eb-editor / inline-size;
  }
  .eb-split {
   display: grid;
@@ -292,6 +328,35 @@
  }
  .eb-split :global(:is(input, textarea, select, button)) {
   scroll-margin-bottom: var(--eb-bar-space);
+ }
+ /*
+  * A desktop pane too narrow for two columns (the sidebar and the chat take the rest): the preview
+  * sticks to the top while the form scrolls under it. Phones and tablets keep the plain stack.
+  */
+ @media (min-width: 1024px) {
+  @container eb-editor (max-width: 49.99rem) {
+   .eb-split {
+    gap: 1rem;
+   }
+   .eb-side {
+    display: contents;
+   }
+   .eb-preview {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    max-height: 40vh;
+    overflow-y: auto;
+    padding: 0.75rem 0 0.5rem;
+    background: var(--plate-0);
+   }
+   .eb-main {
+    margin-top: 1rem;
+   }
+   .eb-split :global(:is(input, textarea, select, button)) {
+    scroll-margin-top: var(--eb-top-space);
+   }
+  }
  }
  .eb-bar {
   position: sticky;

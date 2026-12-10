@@ -45,6 +45,9 @@
   return '#99aab5';
  };
 
+ // Computed here: a {@const} in the string branch re-runs on an object before the branch is torn down.
+ const note = $derived(typeof option === 'string' ? option.split('|||')[2] : undefined);
+
  const getDisplayString = (str: string): string => {
   if (str.includes('|||')) {
    return str.split('|||')[1];
@@ -55,7 +58,15 @@
 
 <div class="flex flex-row items-center gap-2 w-full">
  {#if typeof option === 'string'}
-  <span class="truncate">{getDisplayString(option)}</span>
+  {#if note}
+   <!-- A third part is the option's description, shown under its name. -->
+   <span class="flex flex-col min-w-0">
+    <span class="truncate">{getDisplayString(option)}</span>
+    <span class="text-xs text-paper-faint">{note}</span>
+   </span>
+  {:else}
+   <span class="truncate">{getDisplayString(option)}</span>
+  {/if}
  {:else if isRole(option)}
   <div class="flex items-center gap-2 flex-1 min-w-0">
    {#if option.icon_url}

@@ -79,6 +79,19 @@ export const ERROR_DEFINITIONS: ReadonlyArray<ErrorDefinition> = [
 const fallback =
  ERROR_DEFINITIONS.find((item) => item.code === FALLBACK_CODE) ?? ERROR_DEFINITIONS[0];
 
+// An unlisted 4xx is the request's fault, not the server's. Kept out of ERROR_DEFINITIONS,
+// which the error pages list and the design check catalogue show as rows.
+const clientFallback: ErrorDefinition = {
+ code: 400,
+ icon: 'i-tabler-exclamation-circle',
+ title: 'Request Refused',
+ description: 'The server refused this request.',
+ suggestions: ['Check the URL for typos', 'Go back and try another way']
+};
+
 export const getErrorDefinition = (status: number): ErrorDefinition => {
- return ERROR_DEFINITIONS.find((item) => item.code === status) ?? fallback;
+ return (
+  ERROR_DEFINITIONS.find((item) => item.code === status) ??
+  (status >= 400 && status < 500 ? clientFallback : fallback)
+ );
 };

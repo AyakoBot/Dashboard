@@ -34,22 +34,19 @@
  let customMessage = $state('');
  let codeError = $state('');
 
- const triggerError = (code: number, message?: string) => {
-  const params = new URLSearchParams({
-   trigger: code.toString(),
-   ...(message && { message })
-  });
-  goto(`/@me/errors?${params.toString()}`);
- };
+ // Plain links, so a middle click opens the error page in a new tab.
+ const errorHref = (code: number, message?: string) =>
+  `/@me/errors?${new URLSearchParams({ trigger: code.toString(), ...(message && { message }) })}`;
 
- const triggerCustomError = () => {
+ const triggerCustomError = (event: SubmitEvent) => {
+  event.preventDefault();
   const code = parseInt(customCode);
   if (isNaN(code) || code < 100 || code > 599) {
    codeError = 'A status code lies between 100 and 599.';
    return;
   }
   codeError = '';
-  triggerError(code, customMessage || undefined);
+  goto(errorHref(code, customMessage || undefined));
  };
 </script>
 
@@ -71,9 +68,9 @@
    <h2 class="text-lg font-600 text-paper">Common Error Codes</h2>
    <div class="panel mt-4 divide-y divide-line">
     {#each errorDefinitions as definition (definition.code)}
-     <button
-      type="button"
-      onclick={() => triggerError(definition.code)}
+     <a
+      href={errorHref(definition.code)}
+      data-sveltekit-preload-data="off"
       class="focus-ring flex w-full items-start gap-4 px-5 py-4 text-left transition-colors duration-120 first:rounded-t-lg last:rounded-b-lg hover:bg-plate-3 active:bg-plate-4"
      >
       <span class="{definition.icon} mt-0.5 shrink-0 text-paper-dim" aria-hidden="true"></span>
@@ -82,14 +79,15 @@
        <span class="block text-sm font-500 text-paper">{definition.title}</span>
        <span class="mt-0.5 block text-xs text-paper-dim">{definition.description}</span>
       </span>
-     </button>
+     </a>
     {/each}
    </div>
   </section>
 
   <section>
    <h2 class="text-lg font-600 text-paper">Custom Error Code</h2>
-   <div class="panel mt-4 p-5">
+   <!-- novalidate: the code check below words the range itself. -->
+   <form class="panel mt-4 p-5" novalidate onsubmit={triggerCustomError}>
     <div class="grid gap-4 sm:grid-cols-2">
      <div>
       <label for="custom-code" class="mb-2 block text-sm font-500 text-paper-dim">
@@ -124,19 +122,19 @@
       />
      </div>
     </div>
-    <button type="button" onclick={triggerCustomError} class="btn-primary mt-4 h-9 px-4 text-sm">
+    <button type="submit" class="btn-primary mt-4 h-9 px-4 text-sm">
      Trigger Custom Error
     </button>
-   </div>
+   </form>
   </section>
 
   <section>
    <h2 class="text-lg font-600 text-paper">Special Cases</h2>
    <div class="panel mt-4 divide-y divide-line">
     {#each specialCases as special (special.code)}
-     <button
-      type="button"
-      onclick={() => triggerError(special.code, special.message)}
+     <a
+      href={errorHref(special.code, special.message)}
+      data-sveltekit-preload-data="off"
       class="focus-ring flex w-full items-start gap-4 px-5 py-4 text-left transition-colors duration-120 first:rounded-t-lg last:rounded-b-lg hover:bg-plate-3 active:bg-plate-4"
      >
       <span class="{special.icon} mt-0.5 shrink-0 text-paper-dim" aria-hidden="true"></span>
@@ -145,7 +143,7 @@
        <span class="block text-sm font-500 text-paper">{special.title}</span>
        <span class="mt-0.5 block text-xs text-paper-dim">{special.note}</span>
       </span>
-     </button>
+     </a>
     {/each}
    </div>
   </section>

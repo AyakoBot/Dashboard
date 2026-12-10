@@ -154,6 +154,9 @@
       <span class="w-6 shrink-0 text-right font-mono text-xs text-paper-faint">{i + 1}</span>
       {#if entry.avatarUrl}
        <img src={entry.avatarUrl} alt="" width="20" height="20" class="h-5 w-5 shrink-0 rounded-full object-cover" />
+      {:else}
+       <!-- Keeps the names in one column. -->
+       <span class="h-5 w-5 shrink-0" aria-hidden="true"></span>
       {/if}
       <span class="min-w-0 flex-1 truncate text-paper">
        {entry.name ?? entry.userId}

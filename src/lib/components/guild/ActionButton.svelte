@@ -3,6 +3,7 @@
   * One runnable action of a settings row. The first press asks the API what would happen and
   * shows that as a card; the action runs when the card is confirmed.
   */
+ import { tick } from 'svelte';
  import ChatText from '$lib/components/chat/ChatText.svelte';
  import Button from '$lib/components/generic/Button.svelte';
  import type { ActionCard, RowAction } from '$lib/scripts/v3.js';
@@ -14,6 +15,21 @@
  let busy = $state(false);
  let error = $state('');
  let summary = $state('');
+ let bar = $state<HTMLElement>();
+ let cardEl = $state<HTMLElement>();
+ let heading = $state<HTMLElement>();
+
+ const wide = () => matchMedia('(min-width: 1024px)').matches;
+ // The card takes the button's place, so the focus follows it there and back. Below lg the
+ // page stays where the finger left it.
+ const back = async () => {
+  card = null;
+  await tick();
+  bar?.querySelector('button')?.focus({ preventScroll: !wide() });
+ };
+ const keys = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && card && !busy && cardEl?.contains(document.activeElement)) void back();
+ };
 
  const check = async () => {
   busy = true;
@@ -21,8 +37,15 @@
   summary = '';
   const res = await callApi<ActionCard>('POST', actionPath(guildId, action.name, 'check'), action.body);
   busy = false;
-  if (res.ok) card = res.body;
-  else error = res.message;
+  if (!res.ok) {
+   error = res.message;
+   return;
+  }
+  card = res.body;
+  await tick();
+  // The heading, never the run button: running is a choice made on the card.
+  heading?.focus({ preventScroll: true });
+  if (wide()) cardEl?.scrollIntoView({ block: 'nearest' });
  };
 
  const run = async () => {
@@ -30,7 +53,7 @@
   error = '';
   const res = await callApi<{ summary?: string }>('POST', actionPath(guildId, action.name, 'run'), action.body);
   busy = false;
-  card = null;
+  void back();
   if (res.ok) summary = res.body?.summary ?? 'Done.';
   else error = res.message;
   // After a timeout or a server error the action may still have run, so the page is read again.
@@ -39,10 +62,13 @@
  };
 </script>
 
+<svelte:window onkeydown={keys} />
+
 <div class="mt-3">
  {#if card}
-  <div class="panel max-w-lg p-4" role="group" aria-label={card.title}>
-   <p class="font-display text-base font-600 text-paper">{card.title}</p>
+  <!-- tabindex -1: a click on the card's text keeps focus in the card, so Escape still closes it. -->
+  <div bind:this={cardEl} tabindex="-1" class="panel max-w-lg p-4 outline-none" role="group" aria-label={card.title}>
+   <p bind:this={heading} tabindex="-1" class="font-display text-base font-600 text-paper">{card.title}</p>
    {#if card.rows?.length || card.channels?.length}
     <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
      {#each card.rows ?? [] as r (r.label)}
@@ -63,13 +89,13 @@
     </ul>
    {/if}
    <div class="mt-3 flex flex-wrap gap-2">
-    <Button size="sm" loading={busy} disabled={busy} onclick={run}>{action.label}</Button>
-    <Button variant="ghost" size="sm" disabled={busy} onclick={() => (card = null)}>Cancel</Button>
+    <Button size="sm" loading={busy} onclick={run}>{action.label}</Button>
+    <Button variant="ghost" size="sm" disabled={busy} onclick={back}>Cancel</Button>
    </div>
   </div>
  {:else}
-  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-   <Button variant="secondary" size="sm" loading={busy} disabled={busy} onclick={check}>{action.label}</Button>
+  <div bind:this={bar} class="flex flex-wrap items-center gap-x-3 gap-y-1">
+   <Button variant="secondary" size="sm" loading={busy} onclick={check}>{action.label}</Button>
    {#if action.description}<span class="text-sm text-paper-dim">{action.description}</span>{/if}
   </div>
  {/if}

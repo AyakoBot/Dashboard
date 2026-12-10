@@ -8,13 +8,40 @@
  import { flip } from 'svelte/animate';
  import { quintOut } from 'svelte/easing';
  import { prefersReducedMotion } from 'svelte/motion';
+ import { page } from '$app/state';
  import {
   notificationStore,
+  pauseNotification,
   removeNotification,
+  resumeNotification,
   type NotificationType
  } from '$lib/stores/notifications.svelte.js';
 
  const notifications = $derived(notificationStore.notifications);
+
+ // On a server from lg the chat sheet fills the right edge; the toasts sit to its left, off the composer.
+ const besideChat = $derived(!!page.params.guildId && !!page.data.guild?.hasBot);
+
+ // Hovered or holding focus, a toast and its bar wait. Deferred so :hover and focus have settled.
+ const hold = (id: string, node: HTMLElement) =>
+  setTimeout(() =>
+   node.matches(':hover, :focus-within') ? pauseNotification(id) : resumeNotification(id)
+  );
+
+ // Where focus came from when it entered a toast; a keyboard dismissal hands it back there.
+ let region = $state<HTMLElement | null>(null);
+ let cameFrom: HTMLElement | null = null;
+ const dismiss = (id: string) => {
+  const hadFocus = !!region?.contains(document.activeElement);
+  removeNotification(id);
+  if (hadFocus && cameFrom?.isConnected) cameFrom.focus();
+ };
+ const onkeydown = (e: KeyboardEvent) => {
+  if (e.key !== 'Escape' || e.defaultPrevented || !notifications.length) return;
+  // A dialog owns Escape while it is open.
+  if (document.querySelector('[aria-modal="true"]')) return;
+  dismiss(notifications[notifications.length - 1].id);
+ };
 
  /* Runtime icon-name lookup is sanctioned: these i-tabler-* names
     are in the uno.config.ts safelist. Color classes must stay as
@@ -38,9 +65,15 @@
  });
 </script>
 
+<svelte:window {onkeydown} />
+
 <!-- Notification Container: below lg it keeps both screen edges clear and sits above the Views tab bar. -->
 <div
- class="fixed left-4 right-4 bottom-16 sm:left-auto lg:bottom-4 z-50 space-y-2 pointer-events-none max-w-md"
+ bind:this={region}
+ class={['fixed left-4 right-4 bottom-16 sm:left-auto lg:bottom-4 z-50 space-y-2 pointer-events-none max-w-md', besideChat && 'beside-chat']}
+ onfocusin={(e) => {
+  if (e.relatedTarget instanceof HTMLElement && !region?.contains(e.relatedTarget)) cameFrom = e.relatedTarget;
+ }}
  role="region"
  aria-label="Notifications"
  aria-live="polite"
@@ -48,7 +81,11 @@
 >
  {#each notifications as notification (notification.id)}
   <div
-   class="panel-2 shadow-overlay p-4 pointer-events-auto"
+   class="toast panel-2 shadow-overlay p-4 pointer-events-auto"
+   onmouseenter={(e) => hold(notification.id, e.currentTarget)}
+   onmouseleave={(e) => hold(notification.id, e.currentTarget)}
+   onfocusin={(e) => hold(notification.id, e.currentTarget)}
+   onfocusout={(e) => hold(notification.id, e.currentTarget)}
    role="alert"
    aria-live={notification.type === 'error' ? 'assertive' : 'polite'}
    in:slipIn
@@ -93,7 +130,7 @@
 
     <!-- Close Button -->
     <button
-     onclick={() => removeNotification(notification.id)}
+     onclick={() => dismiss(notification.id)}
      class="btn-ghost p-1 flex-shrink-0"
      aria-label="Dismiss notification: {notification.title}"
     >
@@ -111,10 +148,12 @@
      aria-valuemax="100"
      aria-hidden="true"
     >
-     <div
-      class="h-full bg-paper-faint animate-shrink"
-      style="animation-duration: {notification.duration}ms;"
-     ></div>
+     {#key notification.repeats}
+      <div
+       class="h-full bg-paper-faint animate-shrink"
+       style="animation-duration: {notification.duration}ms;"
+      ></div>
+     {/key}
     </div>
    {/if}
   </div>
@@ -133,5 +172,26 @@
 
  .animate-shrink {
   animation: shrink linear forwards;
+ }
+ .toast:hover .animate-shrink,
+ .toast:focus-within .animate-shrink {
+  animation-play-state: paused;
+ }
+
+ /* The chat sheet's widths from the guild layout (20, 28, 34rem) plus the usual 1rem margin. */
+ @media (min-width: 1024px) {
+  .beside-chat {
+   right: calc(20rem + 1rem);
+  }
+ }
+ @media (min-width: 1280px) {
+  .beside-chat {
+   right: calc(28rem + 1rem);
+  }
+ }
+ @media (min-width: 1536px) {
+  .beside-chat {
+   right: calc(34rem + 1rem);
+  }
  }
 </style>

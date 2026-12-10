@@ -79,8 +79,11 @@
   ontyping?.('');
  };
 
- const close = () => {
+ // refocus: closed from the keyboard or by a pick. A list that held the focus would drop it on
+ // the page as it goes, so the field takes it back.
+ const close = (refocus = false) => {
   if (!expanded) return;
+  if (refocus && document.getElementById(listboxId)?.contains(document.activeElement)) element?.focus();
   expanded = false;
   pressOpened = false;
   clearSearch();
@@ -88,7 +91,7 @@
  };
 
  // A list that goes away while open (its panel unmounts) still saves what was picked in it.
- onDestroy(close);
+ onDestroy(() => close());
 
  const search = () => {
   open();
@@ -129,7 +132,7 @@
 
   // One pick is final: the list closes and the pick is reported at once. A selection of
   // several is reported when its list closes; a chip removed while it is closed, at once.
-  if (single) close();
+  if (single) close(true);
   else if (!expanded) report();
  };
 
@@ -154,10 +157,14 @@
   const inside = !target.isConnected || !!root?.contains(target);
   const leaving = 'key' in e && e.key !== 'Enter';
   if (inside && !leaving) return;
-  close();
+  close('key' in e && e.key === 'Escape');
  };
 
  const toggle = () => (expanded ? close() : open());
+
+ // Only an empty search field that a visible label names drops the label as its placeholder:
+ // the label would show twice.
+ const labelled = $derived(!!(element as HTMLInputElement | null)?.labels?.length);
 </script>
 
 <svelte:window onclick={clickWindow} onkeydown={clickWindow} />
@@ -179,6 +186,7 @@
        chip's remove button does something else. Keyboard users reach the field directly. -->
   <div
    class="input-base border-solid relative flex cursor-text flex-row flex-wrap items-center gap-1 pr-8 focus-within:border-accent focus-within:ring-1 focus-within:ring-accent"
+   class:one-line={single}
    role="presentation"
    onmousedown={(e) => {
     // A tap beside the field keeps the focus (and the phone keyboard) where it is. A press on
@@ -197,12 +205,19 @@
     }
     if ((e.target as HTMLElement).closest('button')) return;
     element?.focus();
-    if (e.target === element) open();
+    // From lg up a second click anywhere on the box closes it, unless it places the caret in a
+    // typed search. Below lg a tap on the field only opens (the phone keyboard stays up).
+    if (e.target === element && (selectSearch || matchMedia('(max-width: 1023.98px)').matches)) open();
     else toggle();
    }}
   >
    {#if selectedOptions.length}
-    <div id="{id}-value" class="flex flex-row flex-wrap gap-1 items-center">
+    <!-- From lg up a typed filter hides a single value, so the two do not read as one string. -->
+    <div
+     id="{id}-value"
+     class="value flex flex-row flex-wrap gap-1 items-center"
+     class:typed={single && !!selectSearch}
+    >
      {#each selectedOptions as opt, j (j)}
       <SelectedOption {single} {optionClick} {opt} />
      {/each}
@@ -214,6 +229,12 @@
     bind:value={selectSearch}
     oninput={search}
     onkeydown={(e) => {
+     // Backspace in an empty search removes the last chip, the same way as its x.
+     if (e.key === 'Backspace' && !single && !selectSearch && selectedOptions.length) {
+      e.preventDefault();
+      optionClick(selectedOptions[selectedOptions.length - 1]);
+      return;
+     }
      // The search field keeps the focus, so it passes the keys that move through the list on.
      if (expanded && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
       list?.key(e);
@@ -234,7 +255,7 @@
     aria-controls={listboxId}
     aria-activedescendant={expanded ? `${listboxId}-${active}` : undefined}
     autocomplete="off"
-    placeholder={selectedOptions.length ? undefined : label}
+    placeholder={selectedOptions.length ? undefined : labelled ? 'Not set' : label}
     {id}
    />
 
@@ -250,7 +271,8 @@
    onclick={(e) => {
     if (!(e.target as HTMLElement).closest('button')) toggle();
    }}
-   onkeydown={(e) => (e.key === 'Enter' || e.key === ' ' ? toggle() : undefined)}
+   onkeydown={(e) =>
+    e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') ? toggle() : undefined}
    role="combobox"
    tabindex="0"
    class="input-base border-solid relative min-h-10 cursor-pointer pr-8 text-left"
@@ -309,3 +331,19 @@
   </div>
  {/if}
 </div>
+
+<style>
+ @media (min-width: 1024px) {
+  .one-line {
+   flex-wrap: nowrap;
+  }
+
+  .one-line .value {
+   min-width: 0;
+  }
+
+  .typed {
+   display: none;
+  }
+ }
+</style>

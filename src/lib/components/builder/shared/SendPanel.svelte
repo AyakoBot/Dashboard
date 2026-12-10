@@ -293,7 +293,7 @@
   <Button
    size="sm"
    loading={busy}
-   disabled={busy || blocked !== null || !ready || problems.length > 0}
+   disabled={!busy && (blocked !== null || !ready || problems.length > 0)}
    onclick={onsend}
   >
    {draft.mode === 'edit' ? 'Replace the message' : 'Send'}

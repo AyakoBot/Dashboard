@@ -58,6 +58,60 @@
      website_privacy_policy_url: 'https://ayakobot.com/privacy',
      website_name: 'AyakoBot.com'
     });
+
+    // The vendor's preferences window closes only through its X. Escape and (from lg) a click on
+    // the backdrop press that X too, and closing returns focus to whatever opened the window.
+    var pcOpen = function () {
+     return document.querySelector('#freeprivacypolicy-com---preferences-center.freeprivacypolicy-com---is-visible');
+    };
+    var pcClose = function () {
+     var x = document.querySelector('#freeprivacypolicy-com---preferences-center .cc-pc-head-close');
+     if (x) x.click();
+    };
+    var opener = null;
+    var watched = null;
+    var watch = function () {
+     var root = document.getElementById('freeprivacypolicy-com---preferences-center');
+     if (!root || root === watched) return;
+     watched = root;
+     new MutationObserver(function () {
+      if (pcOpen() || !opener) return;
+      if (opener.isConnected) opener.focus();
+      opener = null;
+     }).observe(root, { attributes: true, attributeFilter: ['class'] });
+    };
+    var pressedOnBackdrop = false;
+    document.addEventListener(
+     'mousedown',
+     function (e) {
+      pressedOnBackdrop = !!pcOpen() && e.target === pcOpen();
+     },
+     true
+    );
+    document.addEventListener(
+     'click',
+     function (e) {
+      var t = e.target;
+      if (t instanceof Element && t.closest('#open_preferences_center, .cc-nb-changep')) {
+       opener = document.activeElement !== document.body ? document.activeElement : null;
+       setTimeout(watch);
+      } else if (pressedOnBackdrop && t === pcOpen() && matchMedia('(min-width: 1024px)').matches) {
+       pcClose();
+      }
+      pressedOnBackdrop = false;
+     },
+     true
+    );
+    window.addEventListener(
+     'keydown',
+     function (e) {
+      if (e.key !== 'Escape' || !pcOpen()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      pcClose();
+     },
+     true
+    );
    });
   </script>
 

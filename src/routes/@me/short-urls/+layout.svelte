@@ -42,7 +42,7 @@
 </svelte:head>
 
 <div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
- <div class="max-w-4xl space-y-10">
+ <div class="max-w-4xl xl:max-w-6xl space-y-10">
   <header>
    <p class="section-label">PERSONAL · SHORT URLS</p>
    <h1 class="mt-2 font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">Short URLs</h1>
@@ -51,8 +51,13 @@
    </p>
   </header>
 
-  <section class="grid items-start gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-   <Card title="Your Short Links">
+  {#if !data.shortUrlAccess && !urls.length}
+   <p class="text-sm text-paper-dim">Short links are not available for this account.</p>
+  {:else}
+  <!-- Two columns only while the second card is there. -->
+  <!-- minmax(0, …): a long destination is cut inside its row and never widens the column. -->
+  <section class={['grid grid-cols-[minmax(0,1fr)] items-start gap-6', (selectedId || urls.length) && 'lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]']}>
+   <Card title="Links">
     <div class="space-y-5">
      <div class="flex flex-wrap gap-x-6 gap-y-2" aria-label="Short URL summary">
       <p class="flex items-baseline gap-2 text-sm">
@@ -110,7 +115,7 @@
    </Card>
 
    {#if selectedId}
-    <Card title="Usage Analytics" description="Detailed usage timeline for the selected short URL">
+    <Card title={`wzxy.org/${selectedId}`} description="Visits, newest first.">
      {@render children()}
     </Card>
    {:else if urls.length}
@@ -119,5 +124,6 @@
     </Card>
    {/if}
   </section>
+  {/if}
  </div>
 </div>

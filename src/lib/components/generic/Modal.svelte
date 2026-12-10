@@ -69,7 +69,10 @@
  };
 
  const handleEscape = (e: KeyboardEvent) => {
-  if (e.key === 'Escape') close();
+  if (e.key !== 'Escape') return;
+  // Marks the key as used, so the toast region does not close a toast with the same press.
+  e.preventDefault();
+  close();
  };
 
  const handleBackdropClick = () => {
@@ -102,11 +105,9 @@
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
      );
      const firstFocusable = focusableElements[0] as HTMLElement;
-     if (firstFocusable) {
-      firstFocusable.focus();
-     } else {
-      modalElement.focus();
-     }
+     // A field the content marks for it comes first; otherwise the first control, usually Close.
+     const preferred = modalElement.querySelector<HTMLElement>('[autofocus], [data-autofocus]');
+     (preferred ?? firstFocusable ?? modalElement).focus();
 
      const lastFocusable = focusableElements[focusableElements.length - 1] as HTMLElement;
 
@@ -151,11 +152,12 @@
 
 </script>
 
-<!-- svelte-scoped UnoCSS: class literals must stay inline in the attribute expression -->
+<!-- svelte-scoped UnoCSS: class literals must stay inline in the attribute expression.
+     From lg the dialog hangs from a fixed top offset, so content opening inside it only grows down. -->
 <div
  bind:this={rootElement}
  class={clsx(
-  'fixed inset-0 z-[9999] flex items-end md:items-center justify-center md:p-4',
+  'fixed inset-0 z-[9999] flex items-end md:items-center lg:items-start justify-center md:p-4 lg:pt-[12vh]',
   'bg-plate-0/60',
   animate && 'transition-opacity duration-180 ease-out',
   isVisible ? 'opacity-100' : 'opacity-0'
@@ -167,7 +169,7 @@
  <div
   bind:this={modalElement}
   class={clsx(
-   'relative w-full max-h-[90vh] overflow-auto',
+   'relative w-full max-h-[90vh] lg:max-h-[84vh] overflow-auto',
    'bg-plate-1 border border-line rounded-t-lg md:rounded-lg shadow-overlay',
    size === 'sm' && 'max-w-md',
    size === 'md' && 'max-w-2xl',

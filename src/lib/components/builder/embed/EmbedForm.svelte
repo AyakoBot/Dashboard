@@ -7,7 +7,7 @@
  import Button from '$lib/components/generic/Button.svelte';
  import Switch from '$lib/components/generic/Switch.svelte';
  import clsx from 'clsx';
- import { tick } from 'svelte';
+ import { tick, untrack } from 'svelte';
  import {
   notMediaPlaceholder,
   unknownPlaceholders,
@@ -40,6 +40,26 @@
   const color = text.trim() ? parseColor(text) : '';
   colorError = color === null ? 'Use a six-digit hex colour such as #e0a48f.' : '';
   if (color !== null) draft.color = color;
+ };
+ // The text stays as typed, so its undo history survives; the swatch, Remove or a pasted design
+ // replace it only when it no longer says the same colour.
+ let colorText = $state(untrack(() => draft.color));
+ $effect(() => {
+  const color = draft.color;
+  untrack(() => {
+   if ((colorText.trim() ? parseColor(colorText) : '') !== color) colorText = color;
+  });
+ });
+
+ /** After a field is removed: the name of the one that took its place, or Add field. */
+ const removeField = async (index: number) => {
+  draft.fields.splice(index, 1);
+  await tick();
+  const next = draft.fields[index] ?? draft.fields[index - 1];
+  (next
+   ? document.getElementById(`${uid}-name-${next.key}`)
+   : document.querySelector<HTMLElement>(`#${uid}-add button`)
+  )?.focus();
  };
 
  const move = async (index: number, by: -1 | 1) => {
@@ -143,16 +163,20 @@
       placeholder="#e0a48f"
       autocomplete="off"
       spellcheck="false"
-      value={draft.color}
+      bind:value={colorText}
       oninput={(e) => {
-       // A valid colour shows at once; the error waits until the field is left.
-       const color = parseColor(e.currentTarget.value);
+       // A valid colour or an empty field shows at once; the error waits until the field is left.
+       const text = e.currentTarget.value;
+       const color = text.trim() ? parseColor(text) : '';
        if (color !== null) {
         draft.color = color;
         colorError = '';
        }
       }}
-      onchange={(e) => commitColor(e.currentTarget.value)}
+      onchange={(e) => {
+       commitColor(e.currentTarget.value);
+       colorText = parseColor(colorText) ?? colorText;
+      }}
      />
     </div>
     {#if draft.color}
@@ -197,7 +221,7 @@
        type="button"
        class="btn-ghost h-8 w-8"
        aria-label="Remove field {i + 1}"
-       onclick={() => draft.fields.splice(i, 1)}
+       onclick={() => removeField(i)}
       >
        <span class="i-tabler-trash" aria-hidden="true"></span>
       </button>
@@ -242,7 +266,7 @@
     </div>
    </div>
   {/each}
-  <div>
+  <div id="{uid}-add">
    <Button
     variant="secondary"
     size="sm"
@@ -315,5 +339,14 @@
   padding: 0.2rem;
   border-radius: 0.35rem 0.8rem 0.35rem 0.8rem;
   cursor: pointer;
+  transition:
+   background-color 200ms var(--ease-organic),
+   border-color 200ms var(--ease-organic);
+ }
+ @media (hover: hover) {
+  .eb-swatch:hover {
+   background-color: var(--plate-3);
+   border-color: var(--paper-faint);
+  }
  }
 </style>

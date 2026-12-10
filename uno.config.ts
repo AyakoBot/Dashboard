@@ -210,7 +210,7 @@ export default defineConfig({
 
   /* Inputs */
   'input-base':
-   'w-full rounded-[0.35rem_0.8rem_0.35rem_0.8rem] bg-plate-2 border border-line-strong text-paper placeholder:text-paper-faint px-3 py-2 transition-colors duration-200 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent disabled:opacity-45 disabled:cursor-not-allowed',
+   'w-full rounded-[0.35rem_0.8rem_0.35rem_0.8rem] bg-plate-2 border border-line-strong text-paper placeholder:text-paper-faint px-3 py-2 transition-colors duration-200 ease-[var(--ease-organic)] @hover:not-focus-within:not-disabled:[&:not([aria-invalid=true])]:border-paper-faint focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent disabled:opacity-45 disabled:cursor-not-allowed',
   'input-sheet':
    'w-full bg-sheet border-[1.5px] border-quill/25 rounded-[0.4rem_0.9rem_0.4rem_0.9rem] px-3 py-2 text-quill placeholder:text-quill-soft transition-colors duration-300 focus:border-leaf focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed',
 
@@ -230,8 +230,8 @@ export default defineConfig({
    'font-mono text-[0.6875rem] font-500 uppercase tracking-[0.16em] text-paper-faint',
   'label-sheet': 'font-mono text-[0.6875rem] font-500 uppercase tracking-[0.16em] text-quill-soft',
   annotation: 'font-hand text-xl text-quill-soft',
-  chip: 'font-mono text-[0.82em] bg-plate-3 rounded-sm px-1.5 py-px whitespace-nowrap',
-  'chip-sheet': 'font-mono text-[0.82em] bg-sheet-deep rounded-sm px-1.5 py-px whitespace-nowrap',
+  chip: 'font-mono text-[0.82em] text-paper-dim bg-plate-3 rounded-sm px-1.5 py-px whitespace-nowrap',
+  'chip-sheet': 'font-mono text-[0.82em] text-quill bg-sheet-deep rounded-sm px-1.5 py-px whitespace-nowrap',
   'kbd-key':
    'inline-flex items-center justify-center min-w-5 px-1.5 py-0.5 rounded-sm bg-plate-3 border border-line text-xs font-mono text-paper-dim'
  },

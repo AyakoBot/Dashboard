@@ -164,7 +164,7 @@
      {/each}
     </select>
    </div>
-   <Button variant="secondary" size="sm" loading={starting} disabled={!startId || starting} onclick={start}>
+   <Button variant="secondary" size="sm" loading={starting} disabled={!startId} onclick={start}>
     Load it
    </Button>
   </div>
@@ -175,7 +175,9 @@
   <Workbench bind:tree bind:open {problems} {bindings} files={direct ? draft.files : null} {author} keepFiles>
    {#snippet under()}
     <div class="mt-8">
-     <SendPanel {channels} bind:draft busy={sending} {blocked} {result} onsend={send} />
+     <div class="max-w-3xl">
+      <SendPanel {channels} bind:draft busy={sending} {blocked} {result} onsend={send} />
+     </div>
      {#if unshown.length}
       <p class="mt-2 text-sm text-warning max-w-prose">
        No component shows {unshown.join(', ')}. In a message made of components Discord shows a file only where a

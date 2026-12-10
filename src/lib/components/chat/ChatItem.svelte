@@ -28,7 +28,7 @@
 
 {#if item.kind === 'user'}
  <p
-  class="self-end max-w-[88%] bg-sheet-deep px-4 py-2.5 rounded-[1.1rem_0.35rem_1.1rem_0.35rem] text-base leading-normal"
+  class="self-end max-w-[88%] bg-sheet-deep px-4 py-2.5 rounded-[1.1rem_0.35rem_1.1rem_0.35rem] text-base leading-normal whitespace-pre-line"
  >
   <ChatText text={item.text} />
  </p>
@@ -57,7 +57,7 @@
   {/if}
  </div>
 {:else if item.kind === 'form'}
- <FormCard {item} onreview={(v) => onreview?.(item.id, v)} />
+ <FormCard {item} onreview={onreview ? (v) => onreview(item.id, v) : undefined} />
 {:else if item.kind === 'confirm'}
  <ConfirmCard
   {item}

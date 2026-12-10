@@ -13,7 +13,7 @@
  import type { GETGuildPlugins } from '$lib/scripts/index.js';
  import StemNav, { type StemGroup } from '$lib/components/layout/StemNav.svelte';
  import { refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
- import { noteViewed, recents } from '$lib/stores/recentFeatures.svelte.js';
+ import { loadRecents, noteViewed, recents } from '$lib/stores/recentFeatures.svelte.js';
  import { isFavoriteServer, toggleFavoriteServer } from '$lib/utils/serverFavorites.js';
  import { groupPlugins, pluginState } from '$lib/utils/settingsNav.js';
 
@@ -26,8 +26,12 @@
 
  let query = $state('');
  let input = $state<HTMLInputElement>();
+ let aside = $state<HTMLElement>();
+ let results = $state<HTMLElement>();
  let retrying = $state(false);
  const retry = async () => {
+  // aria-disabled keeps the focused button in place, so a second press lands here.
+  if (retrying) return;
   retrying = true;
   await refreshPlugins(guild.id);
   retrying = false;
@@ -65,6 +69,39 @@
    .filter((g) => g.items.length);
  });
 
+ // Enter opens the best match: a title starting with the query, then a title holding it, then the rest.
+ const target = $derived.by(() => {
+  const q = query.trim().toLowerCase();
+  if (!q) return undefined;
+  const rank = (label: string) => {
+   const at = label.toLowerCase().indexOf(q);
+   return at === 0 ? 0 : at > 0 ? 1 : 2;
+  };
+  let best: { href: string; label: string } | undefined;
+  for (const item of groups.flatMap((g) => g.items)) {
+   if (!best || rank(item.label) < rank(best.label)) best = item;
+  }
+  return best?.href;
+ });
+
+ // Opening a result ends the search, so Recents and the full list return.
+ const open = (href: string) => {
+  query = '';
+  input?.blur();
+  void goto(href);
+ };
+
+ // Up and Down walk from the filter through the results and back.
+ const walk = (e: KeyboardEvent) => {
+  if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.altKey || e.ctrlKey || e.metaKey || !results) return;
+  const links = Array.from(results.querySelectorAll<HTMLElement>('a'));
+  const at = links.indexOf(e.target as HTMLElement);
+  if (e.target !== input && at < 0) return;
+  e.preventDefault();
+  const next = e.key === 'ArrowDown' ? (at < 0 ? links[0] : links[at + 1]) : at <= 0 ? input : links[at - 1];
+  next?.focus();
+ };
+
  // Ctrl K belongs to the server picker; "/" is the help list's "Focus search".
  // Opening a feature records it. Untracked, because recording writes the list it reads.
  $effect(() => {
@@ -73,6 +110,8 @@
   const setting = page.url.pathname.slice(baseURL.length + 1).split('/')[0];
   if (setting) untrack(() => noteViewed(guildId, setting));
  });
+ // The Overview records nothing, so the stored lists are read here as soon as a server opens.
+ $effect(() => untrack(loadRecents));
 
  // Stored names are resolved against the current feature list; unknown ones are left out.
  const titles = $derived(
@@ -99,9 +138,29 @@
   )
  );
 
+ // The open feature's link is scrolled into the list's view, without moving the page around it.
+ $effect(() => {
+  void page.url.pathname;
+  void plugins;
+  // Recents above the list shift it once they are read and updated.
+  void viewed.length;
+  void edited.length;
+  const link = results?.querySelector<HTMLElement>('a[aria-current="page"]');
+  // A hidden list (another view below lg) has no box to scroll.
+  if (!aside || !link?.offsetParent) return;
+  const box = aside.getBoundingClientRect();
+  const r = link.getBoundingClientRect();
+  const pad = parseFloat(getComputedStyle(aside).scrollPaddingBlockStart) || 0;
+  if (r.top < box.top + pad) aside.scrollTop -= box.top + pad - r.top;
+  else if (r.bottom > box.bottom - pad) aside.scrollTop += r.bottom - box.bottom + pad;
+ });
+
  const onKey = (e: KeyboardEvent) => {
   const t = e.target as HTMLElement | null;
   const typing = t?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t?.tagName ?? '');
+  walk(e);
+  // An open dialog keeps the key: the filter sits behind it.
+  if (document.querySelector('[aria-modal="true"]')) return;
   // A hidden filter (another view below lg) leaves the key alone.
   if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && input?.offsetParent) {
    e.preventDefault();
@@ -112,7 +171,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<aside aria-label="Features" class="block h-full overflow-y-auto pl-4 pr-3 pt-6 pb-4 hide-scrollbar">
+<aside bind:this={aside} aria-label="Features" class="list block h-full overflow-y-auto pl-4 pr-3 pt-6 pb-4">
  <div class="flex items-start gap-1">
   <p class="min-w-0 flex-1 font-display text-xl font-600 leading-tight text-paper truncate">{guild.name}</p>
   <button
@@ -151,11 +210,11 @@
     enterkeyhint="go"
     class="filter-field input-base pr-14 text-[0.95rem]"
     onkeydown={(e) => {
-     const first = groups[0]?.items[0];
-     if (e.key !== 'Enter' || !query.trim() || !first) return;
+     // The search field clears itself on the first Escape; the second one leaves it.
+     if (e.key === 'Escape' && !query) input?.blur();
+     if (e.key !== 'Enter' || !target) return;
      e.preventDefault();
-     input?.blur();
-     void goto(first.href);
+     open(target);
     }}
    />
    {#if !query}
@@ -206,12 +265,30 @@
  {/if}
 
  {#if plugins === null}
-  <p class="mt-4 px-2 text-sm italic text-paper-faint">The feature list could not be loaded.</p>
-  <button type="button" class="btn-secondary mt-2 ml-2 px-3 py-1.5 text-sm" disabled={retrying} onclick={retry}>
-   Try again
-  </button>
+  <!-- From lg up the Overview beside it says this with its own Try again. -->
+  <div class:beside-overview={page.url.pathname === baseURL}>
+   <p class="mt-4 px-2 text-sm italic text-paper-faint">The feature list could not be loaded.</p>
+   <button
+    type="button"
+    class="btn-secondary mt-2 ml-2 px-3 py-1.5 text-sm"
+    aria-disabled={retrying}
+    aria-busy={retrying}
+    onclick={retry}
+   >
+    Try again
+   </button>
+  </div>
  {:else if groups.length}
-  <StemNav {groups} current={page.url.pathname} />
+  <!-- A click on a result ends the search, as Enter does. SvelteKit's own handler navigates. -->
+  <div
+   bind:this={results}
+   role="presentation"
+   onclick={(e) => {
+    if (query && (e.target as HTMLElement).closest('a')) query = '';
+   }}
+  >
+   <StemNav {groups} current={page.url.pathname} {target} />
+  </div>
  {:else}
   <p class="mt-4 px-2 text-sm italic text-paper-faint">No feature matches "{query}".</p>
  {/if}
@@ -224,6 +301,27 @@
    font-size: 16px;
   }
   .slash {
+   display: none;
+  }
+  .list {
+   scrollbar-width: none;
+  }
+  .list::-webkit-scrollbar {
+   display: none;
+  }
+ }
+ /* A mouse gets the thin scrollbar as a sign the list goes on; focus rings keep clear of its edges. */
+ @media (pointer: fine) {
+  .list {
+   scroll-padding-block: 0.75rem;
+  }
+  /* Typed text leaves the "/" hint's room to the field's own clear button. */
+  .filter-field:not(:placeholder-shown) {
+   padding-right: 0.75rem;
+  }
+ }
+ @media (min-width: 1024px) {
+  .beside-overview button {
    display: none;
   }
  }

@@ -31,6 +31,8 @@
  --paper-dim: #cfcdbb;
  --paper-faint: #a3b48c;
  --accent: #e0a48f;
+ --accent-bright: #ecbcab;
+ --accent-deep: #c98a74;
  --danger: #f2937f;
 
  --sheet: #f6efdf;
@@ -237,6 +239,21 @@ h3 {
  }
 }
 
+/* Native dropdowns wear the picker's chevron: Tabler's chevron-down in --paper-dim. An image
+   cannot read the token, so its colour is repeated here. */
+select:not([multiple]) {
+ appearance: none;
+ cursor: pointer;
+ padding-right: 2.25rem;
+ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cfcdbb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E");
+ background-repeat: no-repeat;
+ background-position: right 0.75rem center;
+ background-size: 1em;
+}
+select:disabled {
+ cursor: not-allowed;
+}
+
 /* Markdown content (settings descriptions, explain boxes) — defined ONCE here */
 .markdown-content p {
  display: inline;
@@ -355,7 +372,7 @@ html .freeprivacypolicy-com---palette-dark .cc-cp-body-tabs-item {
  background: var(--plate-2);
  border-color: var(--line);
 }
-html .freeprivacypolicy-com---palette-dark :is(.cc-cp-body-tabs, .cc-cp-body-tabs-item-link, .cc-cp-body-tabs-item-link:hover) {
+html .freeprivacypolicy-com---palette-dark :is(.cc-cp-body-tabs, .cc-cp-body-tabs-item-link) {
  color: var(--paper-dim);
 }
 html .freeprivacypolicy-com---palette-dark :is(.cc-nb-okagree, .cc-nb-reject, .cc-cp-foot-save) {
@@ -390,6 +407,52 @@ html .freeprivacypolicy-com---palette-dark .cc-pc-head-close:is(:active, :focus)
 }
 html .freeprivacypolicy-com---pc-dialog input[type='checkbox'].cc-custom-checkbox:checked + label::before {
  background: var(--accent);
+}
+/* The vendor transitions `all` for 0.3s, which also animated the focus ring in from a dark 3px one */
+html .freeprivacypolicy-com---palette-dark :is(.cc-nb-okagree, .cc-nb-reject, .cc-nb-changep, .cc-cp-foot-save, .cc-cp-body-tabs-item, .cc-cp-body-tabs-item-link) {
+ transition:
+  background-color var(--dur-3) var(--ease-organic),
+  color var(--dur-3) var(--ease-organic);
+}
+@media (hover: hover) {
+ html .freeprivacypolicy-com---palette-dark :is(.cc-nb-okagree, .cc-nb-reject, .cc-cp-foot-save):hover {
+  background: var(--accent-bright);
+ }
+ html .freeprivacypolicy-com---palette-dark :is(.cc-nb-okagree, .cc-nb-reject, .cc-cp-foot-save):active {
+  background: var(--accent-deep);
+ }
+ html .freeprivacypolicy-com---palette-dark .cc-nb-changep:hover {
+  background: var(--plate-4);
+ }
+ html .freeprivacypolicy-com---palette-dark .cc-cp-body-tabs-item:not([active='true']):hover {
+  background: var(--plate-3);
+ }
+ html .freeprivacypolicy-com---palette-dark .cc-cp-body-tabs-item:not([active='true']):hover .cc-cp-body-tabs-item-link {
+  color: var(--paper);
+ }
+}
+/* From lg: the notice is a column of reading width, the preferences sit at the login modal's
+   height, and both use the dashboard's type. Phones keep the vendor's layout and fonts. */
+@media (min-width: 1024px) {
+ html .freeprivacypolicy-com---nb-interstitial {
+  max-width: 50rem;
+  margin-inline: auto;
+ }
+ html .freeprivacypolicy-com---reset.freeprivacypolicy-com---palette-dark {
+  font-family: var(--font-body);
+ }
+ html .freeprivacypolicy-com---pc-dialog .cc-cp-body-tabs {
+  font-family: var(--font-body) !important;
+ }
+ html .freeprivacypolicy-com---palette-dark :is(.cc-nb-title, .cc-pc-head-title-headline, .cc-cp-body-content-entry-title) {
+  font-family: var(--font-display);
+ }
+ html .freeprivacypolicy-com---pc-overlay {
+  overflow-y: auto;
+ }
+ html .freeprivacypolicy-com---pc-dialog {
+  margin: 12vh auto 30px;
+ }
 }
 
 /* High contrast support */

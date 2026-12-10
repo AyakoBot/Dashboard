@@ -61,7 +61,7 @@
   switch (e.key) {
    case 'ArrowDown':
     e.preventDefault();
-    activeIndex = Math.min(activeIndex + 1, filteredOptions.length - 1);
+    activeIndex = Math.max(0, Math.min(activeIndex + 1, filteredOptions.length - 1));
     break;
    case 'ArrowUp':
     e.preventDefault();
@@ -73,7 +73,7 @@
     break;
    case 'End':
     e.preventDefault();
-    activeIndex = filteredOptions.length - 1;
+    activeIndex = Math.max(0, filteredOptions.length - 1);
     break;
    case 'Enter':
    case ' ':
@@ -91,22 +91,81 @@
  $effect(() => {
   if (expanded) {
    clearRow = untrack(() => !required && selectedOptions.length > 0);
-   activeIndex = 0;
+   decided = false;
+   up = false;
    if (focusList) listboxElement?.focus();
   }
  });
 
+ const mobile = () => matchMedia('(max-width: 1023.98px)').matches;
+
  // On a phone the list opens low on the screen: bring all of it into view, also as it narrows.
+ // From lg up it opens upward when it does not fit below but fits above, so the field stays put.
+ let decided = false;
+ let up = $state(false);
+ let lift = $state(0);
  $effect(() => {
   void filteredOptions.length;
-  if (expanded && listboxElement && matchMedia('(max-width: 1023.98px)').matches) {
+  if (!expanded || !listboxElement) return;
+  if (mobile()) {
    listboxElement.scrollIntoView({ block: 'nearest' });
+   return;
   }
+  // Chips picked while it is open can make the field taller.
+  void selectedOptions.length;
+  // The list hangs from a wrapper right below the field.
+  const field = listboxElement.parentElement?.previousElementSibling?.getBoundingClientRect();
+  if (!field) return;
+  lift = field.height + 4;
+  if (!decided) {
+   decided = true;
+   const height = listboxElement.offsetHeight + 4;
+   up = innerHeight - field.bottom < height && field.top >= height;
+  }
+  if (!untrack(() => up)) listboxElement.scrollIntoView({ block: 'nearest' });
  });
 
- // A narrowed list starts at its first hit again: past "Clear selection" once something is typed.
+ const picked = (o: TOption) =>
+  typeof o === 'string'
+   ? selectedOptions.includes(o)
+   : selectedOptions.some((s) => typeof s !== 'string' && (s as any).id === (o as any).id);
+
+ // The list starts on the current value, so Enter right after opening keeps it. Otherwise, and
+ // once something is typed, on the first real option: past "Clear selection".
  $effect(() => {
-  activeIndex = selectSearch.trim() && clearRow && options.some(filter) ? 1 : 0;
+  if (!expanded) return;
+  const rows = filteredOptions;
+  const lead = clearRow;
+  const hit = selectSearch.trim()
+   ? -1
+   : untrack(() => rows.findIndex((o, i) => !(lead && i === 0) && picked(o)));
+  activeIndex = hit >= 0 ? hit : lead && rows.length > 1 ? 1 : 0;
+ });
+
+ // The active row is kept in view when the keys or the opening move it, never when the pointer
+ // does, so hovering a half-visible row does not creep the list.
+ let byPointer = false;
+ const hover = (i: number) => {
+  if (i === activeIndex) return;
+  byPointer = true;
+  activeIndex = i;
+ };
+ $effect(() => {
+  const row = listboxElement?.querySelector<HTMLElement>(`[id="${listboxId}-${activeIndex}"]`);
+  if (byPointer) {
+   byPointer = false;
+   return;
+  }
+  if (!row || !listboxElement) return;
+  if (mobile()) {
+   row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+   return;
+  }
+  // Only the list scrolls: scrolling the page would move the field from under the pointer.
+  const box = listboxElement;
+  if (row.offsetTop < box.scrollTop) box.scrollTop = row.offsetTop;
+  else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight)
+   box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight;
  });
 </script>
 
@@ -120,6 +179,8 @@
   onmousedown={(e) => e.preventDefault()}
   tabindex="-1"
   aria-activedescendant={`${listboxId}-${activeIndex}`}
+  style:top={up ? 'auto' : undefined}
+  style:bottom={up ? `${lift}px` : undefined}
   transition:fly={{ y: 4, duration: prefersReducedMotion.current ? 0 : 180 }}
  >
   {#if searching}
@@ -137,6 +198,7 @@
     {selectedOptions}
     {optionClick}
     isActive={i === activeIndex}
+    onhover={() => hover(i)}
    />
   {/each}
  </div>

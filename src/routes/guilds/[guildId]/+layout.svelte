@@ -51,6 +51,17 @@
   else replaceState('', { view: id });
  };
 
+ // Widening past lg shows all three panes, so an open Chat or Features entry is dropped:
+ // otherwise the first Back would only close a view that is no longer apart.
+ $effect(() => {
+  const wide = matchMedia('(min-width: 1024px)');
+  const drop = () => {
+   if (wide.matches && view !== 'main') history.back();
+  };
+  wide.addEventListener('change', drop);
+  return () => wide.removeEventListener('change', drop);
+ });
+
  // A tab moves focus into the view it opened.
  $effect(() => {
   const pane = panes[view];
@@ -59,10 +70,23 @@
   void tick().then(() => pane.focus({ preventScroll: true }));
  });
 
- // Where the Server pane stood on each page, for Back and Forward.
- const offsets = new Map<string, number>();
+ // Where the Server pane stood on each page, for Back and Forward and, from lg up, a reload.
+ // In sessionStorage, as a reload ends this page too (beforeNavigate runs for it as 'leave').
+ const offsetKey = (href: string) => `pane-offset:${href}`;
+ const storedOffset = (href: string) => {
+  try {
+   return Number(sessionStorage.getItem(offsetKey(href))) || 0;
+  } catch {
+   return 0;
+  }
+ };
  beforeNavigate(({ from }) => {
-  if (from && panes.main) offsets.set(from.url.href, panes.main.scrollTop);
+  if (!from || !panes.main) return;
+  try {
+   sessionStorage.setItem(offsetKey(from.url.href), String(panes.main.scrollTop));
+  } catch {
+   // Storage refused (private mode, quota): Back simply opens at the top.
+  }
  });
 
  // A new page opens at its top; Back and Forward keep where the reader was.
@@ -71,8 +95,13 @@
   // lands on Server. Deferred: the router only counts as started once the enter callbacks have run.
   if (type === 'enter' && history.state?.['sveltekit:states']?.view) setTimeout(() => replaceState('', {}));
   syncView();
+  const reloaded = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
+  if (type === 'enter' && to && reloaded && matchMedia('(min-width: 1024px)').matches) {
+   const top = storedOffset(to.url.href);
+   void tick().then(() => panes.main?.scrollTo(0, top));
+  }
   if (type !== 'enter' && to && from?.url.pathname !== to.url.pathname) {
-   const top = type === 'popstate' ? (offsets.get(to.url.href) ?? 0) : 0;
+   const top = type === 'popstate' ? storedOffset(to.url.href) : 0;
    // After the tick: a hidden pane (Features was open) cannot be scrolled.
    void tick().then(() => panes.main?.scrollTo(0, top));
   }
@@ -151,11 +180,21 @@
  </section>
 {:else}
 <div class="guild h-full min-h-0 flex flex-col">
+ <!-- The root skip link lands before the feature list; this one passes it. From lg up only, where both show. -->
+ <a
+  href="#page-content"
+  class="skip-link skip-page"
+  onclick={(e) => {
+   e.preventDefault();
+   panes.main?.focus();
+  }}>Skip to page content</a
+ >
  <div class="flex-1 min-h-0 flex" data-view={view}>
-  <div class="pane features lg:w-56 shrink-0 min-h-0" tabindex="-1" bind:this={panes.features}>
+  <div class="pane features lg:w-56 xl:w-64 shrink-0 min-h-0" tabindex="-1" bind:this={panes.features}>
    <FeatureSidebar guild={data.guild} plugins={pluginsOf(data.guild.id, data.plugins)} {baseURL} />
   </div>
   <section
+   id="page-content"
    class="pane main flex-1 min-w-0 min-h-0 overflow-y-auto relative"
    aria-label="Server"
    tabindex="-1"
@@ -164,7 +203,7 @@
    {@render children()}
   </section>
   <div
-   class="pane chat lg:w-[20rem] xl:w-[28rem] shrink-0 min-w-0 min-h-0 relative z-2"
+   class="pane chat lg:w-[20rem] xl:w-[28rem] 2xl:w-[34rem] shrink-0 min-w-0 min-h-0 relative z-2"
    tabindex="-1"
    bind:this={panes.chat}
   >
@@ -217,7 +256,11 @@
  .pane:focus {
   outline: none;
  }
- @media (max-width: 1023px) {
+ /* 1023.98: at a fractional width such as 1023.2 (125 % zoom) neither lg nor 1023px would apply. */
+ @media (max-width: 1023.98px) {
+  .skip-page {
+   display: none;
+  }
   .pane {
    display: none;
    flex: 1;
@@ -241,7 +284,7 @@
    letter-spacing: 0.04em;
   }
  }
- @media (max-width: 1023px) and (max-height: 480px) {
+ @media (max-width: 1023.98px) and (max-height: 480px) {
   .viewtab {
    min-height: 2.5rem;
   }

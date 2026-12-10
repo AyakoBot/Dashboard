@@ -30,7 +30,7 @@
  import PluginField from '$lib/components/guild/PluginField.svelte';
  import type { GETGuildPlugin } from '$lib/scripts/index.js';
  import { noteEdited, noteViewed } from '$lib/stores/recentFeatures.svelte.js';
- import { untrack } from 'svelte';
+ import { tick, untrack } from 'svelte';
  import { SvelteSet } from 'svelte/reactivity';
  import type { PageData } from './$types';
 
@@ -72,6 +72,9 @@
 
  // ---- the entry's name, saved on change like any feature field
  let renaming = $state(false);
+ /** The entry whose name saved a moment ago: its field shows "Saved". */
+ let renamed = $state<string | null>(null);
+ let renamedTimer: ReturnType<typeof setTimeout> | undefined;
  let nameError = $state('');
  let nameFailures = $state(0);
 
@@ -92,6 +95,8 @@
   }
   renaming = true;
   nameError = '';
+  clearTimeout(renamedTimer);
+  renamed = null;
   const res = await renameDesign(data.guildId, id, typeof value === 'string' ? value : '');
   renaming = false;
 
@@ -99,6 +104,8 @@
    if (res.body) schema = res.body;
    else await reload();
    noteEdited(data.guildId, setting);
+   renamed = id;
+   renamedTimer = setTimeout(() => (renamed = null), 2600);
    // A new name changes which features find this design.
    void loadUsers(id);
    return;
@@ -127,6 +134,42 @@
   nameError = '';
  };
 
+ // Focus follows the entry buttons, which swap out or turn off while they work.
+ let bar = $state<HTMLElement>();
+ let nameBox = $state<HTMLElement>();
+ const askDelete = () => {
+  if (!row) return;
+  confirming = row.id;
+  // Cancel, never Delete (DESIGN.md §6).
+  void tick().then(() => bar?.querySelector<HTMLElement>('button:last-of-type')?.focus());
+ };
+ const keepEntry = () => {
+  confirming = null;
+  void tick().then(() => bar?.querySelector<HTMLElement>('button')?.focus());
+ };
+ /** The delete question closes on Escape while the focus is in it or nowhere. */
+ const closeKeys = (event: KeyboardEvent) => {
+  const at = document.activeElement;
+  if (event.key !== 'Escape' || !confirming || busy || !(at === document.body || bar?.contains(at))) return;
+  keepEntry();
+ };
+ // A mouse press elsewhere drops the question, as on the feature pages. Touch is left alone.
+ const closePress = (event: PointerEvent) => {
+  if (confirming && !busy && event.pointerType === 'mouse' && !bar?.contains(event.target as Node)) confirming = null;
+ };
+ /** Arrow keys, Home and End in the tab row of the designs. */
+ const entryKeys = (event: KeyboardEvent) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const ids = schema.rows.map((r) => r.id);
+  const at = ids.indexOf(row?.id ?? '');
+  const to = ({ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: ids.length - 1 } as Record<string, number>)[event.key];
+  if (to === undefined || !ids.length) return;
+  event.preventDefault();
+  const id = ids[(to + ids.length) % ids.length];
+  select(id);
+  document.getElementById(`cb-e-${id}`)?.focus();
+ };
+
  const addEntry = async () => {
   busy = true;
   entryError = '';
@@ -145,6 +188,10 @@
   }
   noteEdited(data.guildId, setting);
   if (created.body) select(created.body.rowId);
+  // The new entry's name is the first thing to fill in. Below lg the focus stays put, as a
+  // focused field would open the on-screen keyboard.
+  await tick();
+  if (matchMedia('(min-width: 1024px)').matches) nameBox?.querySelector<HTMLElement>('input, textarea')?.focus();
  };
 
  const deleteEntry = async (id: string) => {
@@ -166,6 +213,10 @@
   dirtyIds.delete(id);
   noteEdited(data.guildId, setting);
   select(schema.rows[0]?.id ?? null);
+  await tick();
+  (document.getElementById(`cb-e-${row?.id}`) ?? document.querySelector<HTMLElement>('#cb-no-entries button'))?.focus({
+   preventScroll: true
+  });
  };
 
  // ---- drafts: kept per entry while another one is open, and guarded when leaving the page
@@ -218,8 +269,10 @@
  );
 </script>
 
+<svelte:window onkeydown={closeKeys} onpointerdown={closePress} />
+
 <svelte:head>
- <title>{schema.title} · Ayako Dashboard</title>
+ <title>{sendMode ? 'Send a message · ' : ''}{schema.title} · {data.guild.name} · Ayako Dashboard</title>
 </svelte:head>
 
 <div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
@@ -238,6 +291,7 @@
    <a
     href={modeHref(false)}
     data-sveltekit-noscroll
+    data-sveltekit-keepfocus
     aria-current={sendMode ? undefined : 'page'}
     class="inline-flex items-center px-3 py-1.5 rounded-sm text-sm font-500 text-paper-dim hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
    >
@@ -246,6 +300,7 @@
    <a
     href={modeHref(true)}
     data-sveltekit-noscroll
+    data-sveltekit-keepfocus
     aria-current={sendMode ? 'page' : undefined}
     class="inline-flex items-center px-3 py-1.5 rounded-sm text-sm font-500 text-paper-dim hover:text-paper aria-[current=page]:bg-plate-3 aria-[current=page]:text-paper focus-ring"
    >
@@ -263,42 +318,62 @@
       <button
        type="button"
        role="tab"
+       id="cb-e-{r.id}"
        aria-selected={r.id === row?.id}
+       aria-controls="cb-entry-panel"
+       tabindex={r.id === row?.id ? 0 : -1}
        class="px-3.5 py-1.5 rounded-[0.35rem_1rem_0.35rem_1rem] border border-line text-sm text-paper-dim hover:bg-plate-3 hover:text-paper aria-[selected=true]:bg-plate-3 aria-[selected=true]:text-paper aria-[selected=true]:border-line-strong focus-ring"
        onclick={() => select(r.id)}
+       onkeydown={entryKeys}
       >
-       {r.label}{#if dirtyIds.has(r.id)}<span class="text-warning"> · not saved</span>{/if}
+       <span class="tab-label">
+        {r.label}{#if dirtyIds.has(r.id)}<span class="text-warning"> · not saved</span>{/if}
+        <!-- The open entry is underlined by hand, as on the feature pages. -->
+        <svg class="ink" viewBox="5 10 102 5" preserveAspectRatio="none" fill="none" aria-hidden="true">
+         <path
+          d="M8 13 C 40 13 70 11 104 13"
+          stroke="var(--accent)"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          vector-effect="non-scaling-stroke"
+         />
+        </svg>
+       </span>
       </button>
      {/each}
     </div>
-    <Button variant="secondary" size="sm" loading={busy && !confirming} disabled={busy} onclick={addEntry}>Add</Button>
+    <Button variant="secondary" size="sm" loading={busy && !confirming} disabled={busy && !!confirming} onclick={addEntry}>Add</Button>
    </div>
    {#if row?.subtitle || row?.summary}
     <p class="mt-3 text-sm text-paper-dim">{row.subtitle ?? row.summary}</p>
    {/if}
    {#if row}
-    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm" bind:this={bar}>
      {#if confirming === row.id}
       <span class="text-paper">
        Delete {row.label}? Every feature that uses it loses it.
       </span>
-      <Button variant="danger" size="sm" loading={busy} disabled={busy} onclick={() => deleteEntry(row.id)}>Delete</Button>
-      <Button variant="ghost" size="sm" disabled={busy} onclick={() => (confirming = null)}>Cancel</Button>
+      <Button variant="danger" size="sm" loading={busy} onclick={() => deleteEntry(row.id)}>Delete</Button>
+      <Button variant="ghost" size="sm" disabled={busy} onclick={keepEntry}>Cancel</Button>
      {:else}
-      <Button variant="ghost" size="sm" disabled={busy} onclick={() => (confirming = row.id)}>Delete entry</Button>
+      <Button variant="danger" outlined size="sm" disabled={busy} onclick={askDelete}>Delete entry</Button>
      {/if}
     </div>
    {/if}
   {:else}
-   <div class="mt-8 flex flex-wrap items-center gap-3">
+   <div id="cb-no-entries" class="mt-8 flex flex-wrap items-center gap-3">
     <p class="text-paper-dim">No saved designs yet.</p>
-    <Button variant="secondary" size="sm" loading={busy} disabled={busy} onclick={addEntry}>Add</Button>
+    <Button variant="secondary" size="sm" loading={busy} onclick={addEntry}>Add</Button>
    </div>
   {/if}
   {#if entryError}<p class="mt-2 text-sm text-danger" role="alert">{entryError}</p>{/if}
+ </div>
 
-  {#if row}
-   <div class="mt-8">
+ {#if row}
+ <!-- The open design: the panel of the tabs above. -->
+ <div id="cb-entry-panel" role="tabpanel" aria-labelledby="cb-e-{row.id}">
+ <div class="max-w-3xl">
+   <div class="mt-8" bind:this={nameBox}>
     {#if nameField && row.hidden[nameField.column] === undefined}
      {#key `${row.id}:${nameFailures}`}
       <PluginField
@@ -307,6 +382,7 @@
        roles={[]}
        channels={[]}
        saving={renaming}
+       saved={renamed === row.id}
        error={nameError}
        onsave={rename}
       />
@@ -321,10 +397,8 @@
      </p>
     {/if}
    </div>
-  {/if}
  </div>
 
- {#if row}
   <div class="max-w-6xl">
    {#key row.id}
     <DesignEditor
@@ -342,6 +416,7 @@
     />
    {/key}
   </div>
+ </div>
  {/if}
  </div>
 
@@ -355,3 +430,25 @@
   />
  </div>
 </div>
+
+<style>
+ /* The open design's underline, as on the feature pages: drawn from the left when it opens. */
+ .tab-label {
+  position: relative;
+  display: inline-block;
+  overflow-wrap: anywhere;
+ }
+ .ink {
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 5px;
+  pointer-events: none;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 250ms var(--ease-organic);
+ }
+ [aria-selected='true'] .ink {
+  clip-path: inset(0 0 0 0);
+ }
+</style>

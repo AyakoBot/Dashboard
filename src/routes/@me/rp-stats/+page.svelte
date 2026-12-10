@@ -22,15 +22,17 @@
 </svelte:head>
 
 <div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
- <div class="max-w-4xl space-y-10">
+ <div class="max-w-4xl 2xl:max-w-6xl space-y-10">
   <header>
    <p class="section-label">Personal · RP Stats</p>
    <h1 class="mt-2 font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper">RP stats</h1>
    <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">Your most frequent RP commands, in both directions.</p>
   </header>
 
+  <!-- Side by side from xl, where one column would leave half the plate empty. -->
+  <div class="grid gap-10 xl:grid-cols-2 xl:gap-8">
   {#each sections as section, i (section.title)}
-   <section class="space-y-3">
+   <section class="min-w-0 space-y-3">
     <h2 class="text-lg font-600 text-paper">{section.title}</h2>
     {#if section.rows.length}
      <PersonalRows class="panel divide-y divide-line">
@@ -59,5 +61,6 @@
     {/if}
    </section>
   {/each}
+  </div>
  </div>
 </div>
