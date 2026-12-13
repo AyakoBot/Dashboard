@@ -120,11 +120,19 @@
   el?.scrollIntoView({ block: 'center' });
   el?.focus({ preventScroll: true });
  };
- const jumpsOf = (column: string) =>
-  (named.get(column) ?? []).flatMap((to) => {
+ // The feature a refusal says this field needs (such as the one whose bot must be on the server).
+ const needs = new SvelteMap<string, string>();
+ const jumpsOf = (column: string) => {
+  const fields = (named.get(column) ?? []).flatMap((to) => {
    const label = schema.groups.find((g) => g.id === to.group)?.fields.find((f) => f.column === to.column)?.label;
    return label ? [{ label, go: () => void jump(to) }] : [];
   });
+  const setting = needs.get(column);
+  const title = setting && everyPage.find((p) => p.setting === setting)?.title;
+  if (!setting || !title) return fields;
+  const href = resolve('/guilds/[guildId]/[setting]', { guildId: data.guildId, setting });
+  return [...fields, { label: `Open ${title}`, go: () => void goto(href) }];
+ };
  // Fields that saved a moment ago show a leaf and "Saved". Keyed by feature, entry and column,
  // so the mark cannot turn up on another entry's field; the timer takes it away again.
  const saved = new SvelteMap<string, ReturnType<typeof setTimeout>>();
@@ -160,6 +168,7 @@
   saving.set(column, true);
   errors.delete(column);
   named.delete(column);
+  needs.delete(column);
   const res = await fetch('/api', {
    method: 'POST',
    headers: { 'Content-Type': 'application/json' },
@@ -176,6 +185,7 @@
    // A refusal elsewhere (such as fields to fill in first) may no longer hold.
    errors.clear();
    named.clear();
+   needs.clear();
    noteEdited(data.guildId, data.setting);
    // The sidebar and the overview show whether a feature is on.
    if (schema.groups.some((g) => g.fields.some((f) => f.column === column && f.headerToggle))) {
@@ -185,7 +195,7 @@
    saved.set(key, setTimeout(() => saved.delete(key), 2600));
    return;
   }
-  const body = (await res?.json().catch(() => null)) as { message?: string; fields?: unknown } | null;
+  const body = (await res?.json().catch(() => null)) as { message?: string; fields?: unknown; setting?: unknown } | null;
   const error = await refusal(res, body?.message);
   // The admin moved on to another entry meanwhile; its fields share the column names.
   if (rowId !== target) return;
@@ -199,6 +209,9 @@
       typeof f?.column === 'string' && typeof f?.group === 'string' && f.column !== column
     )
    );
+  }
+  if (error === body?.message && typeof body.setting === 'string' && body.setting !== data.setting) {
+   needs.set(column, body.setting);
   }
   // After a timeout the field shows what is stored, so a typed draft is dropped then too.
   const reread = res ? res.status === 504 : navigator.onLine;

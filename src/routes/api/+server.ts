@@ -91,16 +91,23 @@ const handler: RequestHandler = async (req) => {
   // the user (say), that one is shown.
   const refusal = (() => {
    try {
-    return JSON.parse(responseText) as { message?: string; say?: string; fields?: unknown };
+    return JSON.parse(responseText) as {
+     message?: string;
+     say?: string;
+     fields?: unknown;
+     setting?: unknown;
+    };
    } catch {
     return undefined;
    }
   })();
   const message =
    (typeof refusal?.say === 'string' ? refusal.say : refusal?.message) ?? response.statusText;
-  // A refusal can name the fields it waits for; the settings page links to them.
-  if (Array.isArray(refusal?.fields))
-   return json({ message, fields: refusal.fields }, { status: response.status });
+  // A refusal can name the fields it waits for, or the feature it needs (`setting`); the
+  // settings page links to them.
+  const setting = typeof refusal?.setting === 'string' ? refusal.setting : undefined;
+  if (Array.isArray(refusal?.fields) || setting)
+   return json({ message, fields: refusal?.fields, setting }, { status: response.status });
   return error(response.status, message);
  }
 
