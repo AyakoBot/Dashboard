@@ -15,7 +15,7 @@
  import { refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
  import { loadRecents, noteViewed, recents } from '$lib/stores/recentFeatures.svelte.js';
  import { isFavoriteServer, toggleFavoriteServer } from '$lib/utils/serverFavorites.js';
- import { groupPlugins, pluginState } from '$lib/utils/settingsNav.js';
+ import { groupPlugins, parentOf, pluginState } from '$lib/utils/settingsNav.js';
 
  const {
   guild,
@@ -56,7 +56,7 @@
       ? [{ href: `${baseURL}/${p.setting}`, label: p.title, state: pluginState(p) }]
       : []),
      ...p.extras
-      .filter((e) => hit(`${e.title} ${p.title}`))
+      .filter((e) => !parentOf(e) && hit(`${e.title} ${p.title}`))
       .map((e) => ({
        href: `${baseURL}/${e.setting}`,
        label: e.title,
@@ -118,7 +118,7 @@
   new Map(
    (plugins ?? []).flatMap((p) => [
     [p.setting, p.title] as const,
-    ...p.extras.map((e) => [e.setting, e.title] as const)
+    ...p.extras.filter((e) => !parentOf(e)).map((e) => [e.setting, e.title] as const)
    ])
   )
  );

@@ -46,7 +46,7 @@
    onclick={() => (stepsOpen = !stepsOpen)}
   >
    {stepsOpen ? '-' : '+'}
-   {item.steps.length} steps · {item.seconds.toFixed(1)} s
+   {item.steps.length} {item.steps.length === 1 ? 'step' : 'steps'} · {item.seconds.toFixed(1)} s
   </button>
   {#if stepsOpen}
    <ol class="list-none mt-1.5 pl-3.5 border-l-[1.5px] border-leaf-soft font-mono text-xs leading-loose text-quill-soft">

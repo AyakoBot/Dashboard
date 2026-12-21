@@ -4,15 +4,22 @@ import type { PageServerLoad } from './$types';
 
 // Fetched here, not via await parent(): that would re-run the root layout's /@me/guilds
 // call (about 3 s, it asks Discord) on every feature click.
-export const load: PageServerLoad = async ({ params, fetch, cookies }) => {
+export const load: PageServerLoad = async ({ params, fetch, cookies, url }) => {
  if (!cookies.get('discord-token')) error(401, 'Authentication required');
  if (!/^[a-z-]{1,40}$/.test(params.setting)) error(404, 'Unknown feature');
+ // The entry a list of child rows belongs to (role picker entries: ?parent=<picker id>).
+ const parent = url.searchParams.get('parent');
+ if (parent !== null && !/^[\w-]{1,64}$/.test(parent)) error(404, 'Unknown feature');
 
  let status = 0 as number;
  const [schema, roles, channels] = await Promise.all([
   makeRequest(
    { method: 'GET', path: '/guilds/:guildId/plugins/:setting' },
-   { guildId: params.guildId, setting: params.setting },
+   {
+    guildId: params.guildId,
+    setting: params.setting,
+    query: parent ? `parent=${parent}` : undefined
+   },
    fetch,
    (s) => (status = s)
   ),
@@ -29,7 +36,10 @@ export const load: PageServerLoad = async ({ params, fetch, cookies }) => {
  ]);
 
  // Service answers 404 for a feature it does not have; anything else means it did not answer.
- if (!schema && status === 404) error(404, 'Unknown feature');
+ if (!schema && status === 404)
+  error(404, parent ? 'This entry no longer exists.' : 'Unknown feature');
+ // A list of child rows opened without its entry, or a feature that has none.
+ if (!schema && status === 400) error(404, 'Open this list from the entry it belongs to.');
  if (!schema) error(502, 'This feature could not be loaded. Service did not answer.');
 
  return {
@@ -37,6 +47,7 @@ export const load: PageServerLoad = async ({ params, fetch, cookies }) => {
   roles: roles ?? [],
   channels: channels ?? [],
   guildId: params.guildId,
-  setting: params.setting
+  setting: params.setting,
+  parent
  };
 };

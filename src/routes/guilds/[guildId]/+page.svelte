@@ -11,7 +11,7 @@
  import NotJoined from '$lib/components/guild/NotJoined.svelte';
  import type { GuildBot } from '$lib/scripts/v3.js';
  import { pluginsOf, refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
- import { isEnabled } from '$lib/utils/settingsNav.js';
+ import { isEnabled, parentOf } from '$lib/utils/settingsNav.js';
  import type { PageData } from './$types';
 
  const { data }: { data: PageData } = $props();
@@ -34,7 +34,7 @@
    .flatMap((p) => [
     { setting: p.setting, title: p.title, tag: '', on: isEnabled(p), rows: p.rows, entries: p.multiRow ? p.rows : 0 },
     ...p.extras.flatMap((e) =>
-     'enabled' in e ? [{ setting: e.setting, title: e.title, tag: p.title, on: e.enabled === true, rows: 1, entries: 0 }] : []
+     'enabled' in e && !parentOf(e) ? [{ setting: e.setting, title: e.title, tag: p.title, on: e.enabled === true, rows: 1, entries: 0 }] : []
     )
    ])
    .sort((a, b) => a.title.localeCompare(b.title))

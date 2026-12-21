@@ -16,6 +16,7 @@
  import type { BotIdentity, GuildBot, RowAction, RowView, SecretWrite } from '$lib/scripts/v3.js';
  import { pluginsOf, refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
  import { noteEdited } from '$lib/stores/recentFeatures.svelte.js';
+ import { parentOf } from '$lib/utils/settingsNav.js';
  import { goto } from '$app/navigation';
  import { resolve } from '$app/paths';
  import { page } from '$app/state';
@@ -174,7 +175,7 @@
    headers: { 'Content-Type': 'application/json' },
    body: JSON.stringify({
     method: 'PATCH',
-    path: `/guilds/${data.guildId}/plugins/${data.setting}/${rowId}`,
+    path: `${base}/${rowId}${q}`,
     body: { column, value }
    })
   }).catch(() => null);
@@ -266,8 +267,10 @@
  /** No reply, or the bridge timed out: Service may still have written the change. */
  const unsure = (res: Response | null) => !res || res.status === 504;
  const base = $derived(`/guilds/${data.guildId}/plugins/${data.setting}`);
+ // A list of child rows names the entry it belongs to on every call.
+ const q = $derived(data.parent ? `?parent=${data.parent}` : '');
  const reload = async () => {
-  const fresh = await ask('GET', base);
+  const fresh = await ask('GET', base + q);
   if (fresh.ok) schema = fresh.body as GETGuildPlugin;
   return fresh.ok;
  };
@@ -420,14 +423,14 @@
   busy = 'add';
   confirming = null;
   entryError = '';
-  const created = await ask('POST', base);
+  const created = await ask('POST', base + q);
   if (!created.ok && created.unsure) {
    await reload();
    busy = null;
    entryError = lateNote;
    return;
   }
-  const fresh = created.ok ? await ask('GET', base) : created;
+  const fresh = created.ok ? await ask('GET', base + q) : created;
   busy = null;
   if (!fresh.ok) {
    entryError = fresh.message;
@@ -446,7 +449,7 @@
   if (busy) return;
   busy = 'delete';
   entryError = '';
-  const res = await ask('DELETE', `${base}/${id}`);
+  const res = await ask('DELETE', `${base}/${id}${q}`);
   if (!res.ok && res.unsure) await reload();
   busy = null;
   if (!res.ok) {
@@ -470,18 +473,38 @@
   void reload();
  };
 
+ // A list of child rows is a page only from the entry it belongs to, and for itself.
+ const reachable = (e: object & { setting: string }) =>
+  !parentOf(e) || parentOf(e) === data.setting || e.setting === data.setting;
  // A group action that is another page of this plugin (its parent or an extra) links there.
  const pages = $derived(
   (pluginsOf(data.guildId, data.plugins) ?? [])
    .filter((p) => p.setting === data.setting || p.extras.some((e) => e.setting === data.setting))
-   .flatMap((p) => [{ setting: p.setting, title: p.title }, ...p.extras])
+   .flatMap((p) => [{ setting: p.setting, title: p.title }, ...p.extras.filter(reachable)])
    .filter((p) => p.setting !== data.setting)
  );
  // The bot may name the page an action opens (`setting`); without it, an action titled like
  // one of this plugin's own pages is matched by that title.
  const everyPage = $derived(
-  (pluginsOf(data.guildId, data.plugins) ?? []).flatMap((p) => [{ setting: p.setting, title: p.title }, ...p.extras])
+  (pluginsOf(data.guildId, data.plugins) ?? []).flatMap((p) => [
+   { setting: p.setting, title: p.title },
+   ...p.extras.filter(reachable)
+  ])
  );
+ /** A page's address; a list of child rows opens on the open entry's rows. */
+ const hrefOf = (setting: string) => {
+  const href = resolve('/guilds/[guildId]/[setting]', { guildId: data.guildId, setting });
+  const child = everyPage.find((p) => p.setting === setting);
+  return child && parentOf(child) === data.setting && row ? `${href}?parent=${row.id}` : href;
+ };
+ // On a list of child rows: the page and entry it belongs to.
+ const back = $derived.by(() => {
+  const self = everyPage.find((p) => p.setting === data.setting);
+  const setting = data.parent && self ? parentOf(self) : null;
+  const title = setting && everyPage.find((p) => p.setting === setting)?.title;
+  if (!setting || !title) return null;
+  return { title, href: `${resolve('/guilds/[guildId]/[setting]', { guildId: data.guildId, setting })}?row=${data.parent}` };
+ });
  const pageOf = (a: { label: string; setting?: string }) =>
   a.setting && a.setting !== data.setting
    ? { setting: a.setting, title: everyPage.find((p) => p.setting === a.setting)?.title ?? a.label }
@@ -522,7 +545,11 @@
 <div class="px-5 sm:px-8 lg:pl-6 lg:pr-14 pt-8 pb-16">
  <div class="max-w-3xl">
   <header>
-   <p class="section-label">Feature</p>
+   {#if back}
+    <a class="section-label link-quiet" href={back.href}>{back.title}</a>
+   {:else}
+    <p class="section-label">Feature</p>
+   {/if}
    <h1 class="font-display text-[2.25rem] font-600 leading-tight tracking-[-0.015em] text-paper mt-2">
     {schema.title}
    </h1>
@@ -705,7 +732,7 @@
       {@const unlinked = discordOnly.filter((a) => !pageOf(a))}
       {#each linked as p (p.setting)}
        <p class="mt-3 text-sm">
-        <a class="link-quiet" href={resolve('/guilds/[guildId]/[setting]', { guildId: data.guildId, setting: p.setting })}>{p.title}</a>
+        <a class="link-quiet" href={hrefOf(p.setting)}>{p.title}</a>
        </p>
       {/each}
       {#if unlinked.length}

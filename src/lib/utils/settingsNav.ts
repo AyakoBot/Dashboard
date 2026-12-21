@@ -15,8 +15,16 @@ const categoryLabels: Record<string, string> = {
  channels: 'Channels',
  shop: 'Shop',
  vote: 'Vote',
- logs: 'Logging'
+ logs: 'Logging',
+ root: 'Basic'
 };
+
+/**
+ * The page an extra's rows belong to, for an extra whose rows hang off one entry of another page
+ * (role picker entries under one picker). Such a list has no page of its own in any list.
+ */
+export const parentOf = (extra: object) =>
+ (extra as { parent?: { setting: string; column: string } }).parent?.setting ?? null;
 
 export const categoryLabel = (category: string | null) =>
  (category && categoryLabels[category]) || 'Other';
@@ -25,7 +33,8 @@ export const categoryLabel = (category: string | null) =>
  * Whether the bot acts on a feature: Service's `enabled` (any switch of any entry is on; always
  * true for a feature without a switch). An API build without that field falls back to "has an entry".
  */
-export const isEnabled = (p: { enabled?: boolean; rows?: number }) => p.enabled ?? (p.rows ?? 0) > 0;
+export const isEnabled = (p: { enabled?: boolean; rows?: number }) =>
+ p.enabled ?? (p.rows ?? 0) > 0;
 
 /**
  * Running when enabled. A feature's own bot is optional: without it the main bot does the
