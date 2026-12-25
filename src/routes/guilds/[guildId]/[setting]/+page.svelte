@@ -15,11 +15,12 @@
  import type { GETGuildPlugin, POSTGuildPluginRow } from '$lib/scripts/index.js';
  import type { BotIdentity, GuildBot, RowAction, RowView, SecretWrite } from '$lib/scripts/v3.js';
  import { pluginsOf, refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
+ import { addNotification } from '$lib/stores/notifications.svelte.js';
  import { noteEdited } from '$lib/stores/recentFeatures.svelte.js';
  import { parentOf } from '$lib/utils/settingsNav.js';
  import { goto } from '$app/navigation';
  import { resolve } from '$app/paths';
- import { page } from '$app/state';
+ import { navigating, page } from '$app/state';
  import { setContext, tick, untrack } from 'svelte';
  import { SvelteMap } from 'svelte/reactivity';
  import type { PageData } from './$types';
@@ -38,12 +39,16 @@
  // A single-row feature's row is keyed by the server and created on the first save.
  const rowId = $derived(row?.id ?? (schema.multiRow ? null : data.guildId));
 
- // Entry labels and notes come from Service and can name a role, channel or member as a mention.
+ // Entry labels, notes and refusals come from Service and can name a role, channel or member as a mention.
  let users = $state<Record<string, string>>({});
  // Plain Set on purpose: bookkeeping only, nothing renders from it.
  const asked = new Set<string>();
  $effect(() => {
-  const texts = schema.rows.flatMap((r) => [r.label, r.subtitle ?? '', r.summary ?? '', ...Object.values(r.footers)]);
+  const texts = [
+   ...schema.rows.flatMap((r) => [r.label, r.subtitle ?? '', r.summary ?? '', ...Object.values(r.footers)]),
+   ...errors.values(),
+   entryError
+  ];
   const missing = [
    ...new Set(texts.flatMap((t) => parseMentions(t)).flatMap((m) => (m.kind === 'user' ? [m.id] : [])))
   ].filter((id) => !asked.has(id));
@@ -64,6 +69,9 @@
   * history entry on the old address. Only the query changes, which resolve() cannot express.
   */
  const address = (key: 'row' | 'section', value: string | null) => {
+  // The admin opened another page: a goto now would cancel that link, or change that page's address.
+  const own = resolve('/guilds/[guildId]/[setting]', { guildId: data.guildId, setting: data.setting });
+  if ((navigating.to?.url ?? location).pathname !== own) return;
   const url = new URL(location.href);
   if (value) url.searchParams.set(key, value);
   else url.searchParams.delete(key);
@@ -131,8 +139,7 @@
   const setting = needs.get(column);
   const title = setting && everyPage.find((p) => p.setting === setting)?.title;
   if (!setting || !title) return fields;
-  const href = resolve('/guilds/[guildId]/[setting]', { guildId: data.guildId, setting });
-  return [...fields, { label: `Open ${title}`, go: () => void goto(href) }];
+  return [...fields, { label: `Open ${title}`, go: () => void goto(hrefOf(setting)) }];
  };
  // Fields that saved a moment ago show a leaf and "Saved". Keyed by feature, entry and column,
  // so the mark cannot turn up on another entry's field; the timer takes it away again.
@@ -163,6 +170,9 @@
   const column = field.column;
   if (!rowId) return;
   const target = rowId;
+  const at = here;
+  const { guildId, setting } = data;
+		const { title } = schema;
   const key = savedKey(column);
   clearTimeout(saved.get(key));
   saved.delete(key);
@@ -179,27 +189,30 @@
     body: { column, value }
    })
   }).catch(() => null);
-  saving.delete(column);
+  if (here === at) saving.delete(column);
 
   if (res?.ok) {
-   schema = (await res.json()) as GETGuildPlugin;
+   const fresh = (await res.json()) as GETGuildPlugin;
+   noteEdited(guildId, setting);
+   // The sidebar and the overview show whether a feature is on.
+   if (fresh.groups.some((g) => g.fields.some((f) => f.column === column && f.headerToggle))) {
+    void refreshPlugins(guildId);
+   }
+   if (here !== at) return;
+   schema = fresh;
    // A refusal elsewhere (such as fields to fill in first) may no longer hold.
    errors.clear();
    named.clear();
    needs.clear();
-   noteEdited(data.guildId, data.setting);
-   // The sidebar and the overview show whether a feature is on.
-   if (schema.groups.some((g) => g.fields.some((f) => f.column === column && f.headerToggle))) {
-    void refreshPlugins(data.guildId);
-   }
    // Outlasts the mark's fade in PluginField (gone after 2.5s).
    saved.set(key, setTimeout(() => saved.delete(key), 2600));
    return;
   }
   const body = (await res?.json().catch(() => null)) as { message?: string; fields?: unknown; setting?: unknown } | null;
+  if (here !== at) return tellLeft(`${title}, ${field.label}`, unsure(res), body?.message);
   const error = await refusal(res, body?.message);
   // The admin moved on to another entry meanwhile; its fields share the column names.
-  if (rowId !== target) return;
+  if (here !== at || rowId !== target) return;
   errors.set(column, error);
   // A refusal may name the fields it is about. Shown only with the bot's own sentence.
   if (error === body?.message && Array.isArray(body.fields)) {
@@ -269,9 +282,25 @@
  const base = $derived(`/guilds/${data.guildId}/plugins/${data.setting}`);
  // A list of child rows names the entry it belongs to on every call.
  const q = $derived(data.parent ? `?parent=${data.parent}` : '');
+ // Names the list on screen. Every request notes it first: an answer that arrives after the admin
+ // opened another page must not replace what that page shows, or the next click would change it.
+ const here = $derived(base + q);
+ /** A toast takes plain text, so a role or channel mention is replaced by its name. */
+ const byName = (text: string) =>
+  text
+   .replace(/<@&(\d+)>/g, (raw, id) => data.roles.find((r) => r.id === id)?.name ?? raw)
+   .replace(/<#(\d+)>/g, (raw, id) => data.channels.find((c) => c.id === id)?.name ?? raw);
+ /** A write that failed after the admin left its page: the field is gone, so a toast tells it. */
+ const tellLeft = (what: string, late: boolean, message?: string) =>
+  void addNotification({
+   type: 'error',
+   title: late ? `${what}: no answer in time` : `${what}: not saved`,
+   message: late ? 'Open the feature again to see what is stored.' : message && byName(message)
+  });
  const reload = async () => {
-  const fresh = await ask('GET', base + q);
-  if (fresh.ok) schema = fresh.body as GETGuildPlugin;
+  const at = here;
+  const fresh = await ask('GET', at);
+  if (fresh.ok && here === at) schema = fresh.body as GETGuildPlugin;
   return fresh.ok;
  };
  const lateNote = 'No answer in time. The list now shows what is stored.';
@@ -285,7 +314,9 @@
  // an answer the fields stay read-only, as they were.
  let bots = $state<GuildBot[] | null>(null);
  const loadBots = async () => {
-  const res = await ask('GET', `/guilds/${data.guildId}/bots`);
+  const { guildId } = data;
+  const res = await ask('GET', `/guilds/${guildId}/bots`);
+  if (guildId !== data.guildId) return;
   bots = res.ok && Array.isArray(res.body) ? (res.body as GuildBot[]) : null;
  };
  const hasSecret = $derived(schema.groups.some((g) => g.fields.some((f) => f.secret && f.editor === 'bot-token')));
@@ -296,6 +327,9 @@
  // A value goes to the API and never comes back; the answer names the bot at most.
  const saveSecret = async (column: string, body: SecretWrite) => {
   if (!rowId) return;
+  const at = here;
+  const { guildId, setting } = data;
+		const { title } = schema;
   const key = savedKey(column);
   clearTimeout(saved.get(key));
   saved.delete(key);
@@ -312,9 +346,13 @@
   // A new token for a bot reaches every entry of that bot, so both lists are read again. After a
   // timeout or a server error the token may have been stored, so they are read then too.
   if (res?.ok || unsure(res) || (res?.status ?? 0) >= 500) await Promise.all([reload(), loadBots()]);
+  if (res?.ok) noteEdited(guildId, setting);
+  if (here !== at) {
+   if (!res?.ok) tellLeft(`${title}, bot token`, unsure(res), answer?.message);
+   return;
+  }
   saving.delete(column);
   if (res?.ok) {
-   noteEdited(data.guildId, data.setting);
    saved.set(key, setTimeout(() => saved.delete(key), 2600));
    if ((answer?.rows ?? 0) > 1) notes.set(column, `This bot now runs ${answer?.rows} entries on this server.`);
    return;
@@ -338,7 +376,7 @@
   saving.clear();
  };
  $effect(() => {
-  void setting;
+  void here;
   untrack(forget);
  });
 
@@ -423,23 +461,32 @@
   busy = 'add';
   confirming = null;
   entryError = '';
-  const created = await ask('POST', base + q);
+  const at = here;
+  const { guildId, setting } = data;
+		const { title } = schema;
+  const created = await ask('POST', at);
+  if (created.ok) {
+   noteEdited(guildId, setting);
+   void refreshPlugins(guildId);
+  } else if (here !== at) {
+   busy = null;
+   return tellLeft(`${title}, new entry`, created.unsure, created.message);
+  }
   if (!created.ok && created.unsure) {
    await reload();
    busy = null;
-   entryError = lateNote;
+   if (here === at) entryError = lateNote;
    return;
   }
-  const fresh = created.ok ? await ask('GET', base + q) : created;
+  const fresh = created.ok ? await ask('GET', at) : created;
   busy = null;
+  if (here !== at) return;
   if (!fresh.ok) {
    entryError = fresh.message;
    return;
   }
   if (!created.ok) return; // never: fresh is created when that failed; narrows the type
   schema = fresh.body as GETGuildPlugin;
-  noteEdited(data.guildId, data.setting);
-  void refreshPlugins(data.guildId);
   select((created.body as POSTGuildPluginRow).rowId);
   void focusEntry();
   void reveal();
@@ -449,9 +496,20 @@
   if (busy) return;
   busy = 'delete';
   entryError = '';
+  const at = here;
+  const { guildId, setting } = data;
+		const { title } = schema;
   const res = await ask('DELETE', `${base}/${id}${q}`);
+  if (res.ok) {
+   noteEdited(guildId, setting);
+   void refreshPlugins(guildId);
+  } else if (here !== at) {
+   busy = null;
+   return tellLeft(`${title}, delete entry`, res.unsure, res.message);
+  }
   if (!res.ok && res.unsure) await reload();
   busy = null;
+  if (here !== at) return;
   if (!res.ok) {
    // select() clears the note, so it runs first.
    if (res.unsure) select(schema.rows.some((r) => r.id === id) ? id : (schema.rows[0]?.id ?? null));
@@ -460,8 +518,6 @@
    return;
   }
   schema = res.body as GETGuildPlugin;
-  noteEdited(data.guildId, data.setting);
-  void refreshPlugins(data.guildId);
   select(schema.rows[0]?.id ?? null);
   void focusEntry();
  };
@@ -621,7 +677,7 @@
      <Button variant="secondary" size="sm" loading={busy === 'add'} onclick={addEntry}>Add</Button>
     </div>
    {/if}
-   {#if entryError}<p class="mt-2 text-sm text-danger" role="alert">{entryError}</p>{/if}
+   {#if entryError}<p class="mt-2 text-sm text-danger" role="alert"><ChatText text={entryError} plain /></p>{/if}
   {/if}
 
   {#if rowId}

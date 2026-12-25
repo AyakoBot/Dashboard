@@ -1,10 +1,12 @@
+import { settingsError } from '$lib/server/session';
 import makeRequest from '$lib/scripts/util/makeRequest';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 // Fetched here, not via await parent(): that would re-run the root layout's /@me/guilds
 // call (about 3 s, it asks Discord) on every feature click.
-export const load: PageServerLoad = async ({ params, fetch, cookies, url }) => {
+export const load: PageServerLoad = async (event) => {
+ const { params, fetch, cookies, url } = event;
  if (!cookies.get('discord-token')) error(401, 'Authentication required');
  if (!/^[a-z-]{1,40}$/.test(params.setting)) error(404, 'Unknown feature');
  // The entry a list of child rows belongs to (role picker entries: ?parent=<picker id>).
@@ -40,7 +42,8 @@ export const load: PageServerLoad = async ({ params, fetch, cookies, url }) => {
   error(404, parent ? 'This entry no longer exists.' : 'Unknown feature');
  // A list of child rows opened without its entry, or a feature that has none.
  if (!schema && status === 400) error(404, 'Open this list from the entry it belongs to.');
- if (!schema) error(502, 'This feature could not be loaded. Service did not answer.');
+ if (!schema)
+  return settingsError(event, status, 'This feature could not be loaded. Service did not answer.');
 
  return {
   schema,

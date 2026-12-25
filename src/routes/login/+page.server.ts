@@ -9,7 +9,19 @@ export const load: PageServerLoad = async (event) => {
  const code = event.url.searchParams.get('code');
  if (!code) redirect(307, '/');
 
- const state = event.url.searchParams.get('state');
+ // A server id marks a guild's custom client (the RP command grant); its answer sets no cookies.
+ // Any other return must carry the state this browser was given when it started the sign-in, or
+ // a stranger's link could sign a visitor in to the stranger's account.
+ const returned = event.url.searchParams.get('state');
+ const state = returned && /^\d{17,20}$/.test(returned) ? returned : null;
+ if (!state) {
+  const started = event.cookies.get('login-state');
+  event.cookies.delete('login-state', {
+   path: '/login',
+   secure: PUBLIC_HOSTNAME.includes('https')
+  });
+  if (!started || returned !== started) redirect(307, '/?failed=true');
+ }
 
  const res = await event.fetch(
   `${PUBLIC_API.split(/\//g)
@@ -23,8 +35,8 @@ export const load: PageServerLoad = async (event) => {
 
  // Back to the sign-in page, which says that it did not work; /login itself only handles Discord's return.
  if (!res.ok) throw redirect(307, '/?failed=true');
- // A `state` marks a guild's custom client (the RP command grant). The API keeps that token,
- // but it is no dashboard session, so it never replaces the cookies.
+ // The API keeps a custom client's token, but it is no dashboard session, so it never replaces
+ // the cookies.
  if (state) throw redirect(307, '/');
 
  const json = (await res.json()) as GETLogin;
@@ -34,7 +46,7 @@ export const load: PageServerLoad = async (event) => {
   path: '/',
   maxAge: json.expires,
   sameSite: 'strict',
-  httpOnly: false,
+  httpOnly: true,
   secure: PUBLIC_HOSTNAME.includes('https')
  };
 

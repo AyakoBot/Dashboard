@@ -1,4 +1,5 @@
 import { PUBLIC_FORWARD } from '$env/static/public';
+import { requireSession } from '$lib/server/session';
 import makeRequest from '$lib/scripts/util/makeRequest';
 import type { ReminderItem } from '$lib/scripts/v3.js';
 import { fail, type Actions } from '@sveltejs/kit';
@@ -6,6 +7,7 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
  const reminders = await makeRequest({ method: 'GET', path: '/@me/reminders' }, {}, event.fetch);
+ if (!reminders) await requireSession(event);
 
  return { reminders };
 };

@@ -3,6 +3,7 @@
   * An ordered list a settings row carries, for example escalation tiers. Rows are added, edited,
   * moved and deleted through one action; each change answers the fresh list.
   */
+ import ChatText from '$lib/components/chat/ChatText.svelte';
  import { tick } from 'svelte';
  import Button from '$lib/components/generic/Button.svelte';
  import type { GETGuildPlugin } from '$lib/scripts/index.js';
@@ -197,5 +198,5 @@
   <Button variant="secondary" size="sm" disabled={busy} onclick={() => edit(null)}>Add</Button>
  </div>
 {/if}
-{#if error}<p class="mt-2 text-sm text-danger" role="alert">{error}</p>{/if}
+{#if error}<p class="mt-2 text-sm text-danger" role="alert"><ChatText text={error} plain /></p>{/if}
 </div>

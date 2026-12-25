@@ -47,7 +47,7 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 /** body is null when a 2xx carried no usable body; the caller then loads the list again. */
 export type BridgeResult<T> =
  | { ok: true; body: T | null }
- | { ok: false; unsure: boolean; message: string };
+ | { ok: false; status: number | null; unsure: boolean; message: string };
 
 const bridge = async <T>(
  fetchFn: Fetch,
@@ -60,6 +60,7 @@ const bridge = async <T>(
  if (res.ok) return { ok: true, body: valid(res.body) ? (res.body as T) : null };
  return {
   ok: false,
+  status: res.status,
   unsure: unsure(res.status),
   message: messageOf(res.body) ?? 'Something went wrong. Try again.'
  };

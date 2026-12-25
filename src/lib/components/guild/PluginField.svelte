@@ -4,7 +4,7 @@
   * bridge (validate, transform, persist, onChange in Service). Simple kinds are edited inline;
   * members, emojis (one or a list) and messages use the editors in ./editors. Secret fields never reach the
   * browser and point to /settings in Discord, as do kinds without a web editor, which show
-  * their current value read-only.
+  * their current value read-only. A field whose choices the bot sent as an empty list says so.
   */
  import EmojiInput from './editors/EmojiInput.svelte';
  import MemberPicker from './editors/MemberPicker.svelte';
@@ -91,7 +91,9 @@
    case 'message':
     return 'message';
    default:
-    return 'readonly';
+    // The bot lists this field's choices per server, and sent none: there are none, or its
+    // lookup failed. A stored value is shown in place of the message.
+    return Array.isArray(field.options) && !ids.length ? 'none' : 'readonly';
   }
  });
 
@@ -353,6 +355,12 @@
    <p {id} class="text-sm text-paper-dim">
     {value ? 'Set.' : 'Not set.'} Change it with <span class="chip">/settings</span> in Discord.
    </p>
+  {:else if kind === 'none'}
+   <p {id} class="text-sm text-paper-dim">
+    {field.editor === 'automodrules'
+     ? 'Ayako sees no AutoMod rules for messages on this server. It needs the Manage Server permission to see them.'
+     : 'No choices are available right now.'}
+   </p>
   {:else}
    <p {id} class="text-sm text-paper break-words">{display(value)}</p>
    <p class="mt-0.5 text-xs text-paper-faint">Edit this with <span class="chip">/settings</span> in Discord.</p>
@@ -361,7 +369,7 @@
 
  <!-- EmojiInput prints its own error line. -->
  {#if shownError && kind !== 'emote'}
-  <p id="{id}-error" class="mt-1.5 text-sm text-danger" role="alert" use:reveal>{shownError}</p>
+  <p id="{id}-error" class="mt-1.5 text-sm text-danger" role="alert" use:reveal><ChatText text={shownError} plain /></p>
   {#if error && shownError === error && jumps.length}
    <p class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
     {#each jumps as jump (jump.label)}

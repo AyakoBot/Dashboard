@@ -51,8 +51,10 @@
  // "Clear selection" leads the list only when there was something to clear as it opened, so rows
  // do not move under the finger while several are picked.
  let clearRow = $state(false);
+ // While a search runs the list is empty: the rows still held answer the text typed before, and
+ // Enter would pick one of them.
  const filteredOptions = $derived(
-  clearRow ? ['Clear selection', ...options.filter(filter)] : options.filter(filter)
+  searching ? [] : clearRow ? ['Clear selection', ...options.filter(filter)] : options.filter(filter)
  );
 
  const handleKeyDown = (e: KeyboardEvent) => {

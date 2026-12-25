@@ -4,6 +4,7 @@
   * series of numbers, a leaderboard or an editable ordered list. The view's name is passed back
   * to the API and means nothing here.
   */
+ import ChatText from '$lib/components/chat/ChatText.svelte';
  import type { RowView } from '$lib/scripts/v3.js';
  import type { RChannel, RRole } from '@ayako/utility';
  import OrderedList from './OrderedList.svelte';
@@ -104,7 +105,7 @@
  {#if error && off}
   <p class="mt-2 text-sm text-paper-dim">{error}</p>
  {:else if error}
-  <p class="mt-2 text-sm text-danger" role="alert">{error}</p>
+  <p class="mt-2 text-sm text-danger" role="alert"><ChatText text={error} plain /></p>
  {:else if !loaded}
   <p class="mt-2 text-sm text-paper-faint">Loading</p>
  {:else if view.kind === 'link'}

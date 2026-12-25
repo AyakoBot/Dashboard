@@ -1,12 +1,14 @@
 import { listDesigns, loadBindings } from '$lib/components/builder/components/api';
 import { loadPlaceholders } from '$lib/components/builder/shared/placeholders';
+import { settingsError } from '$lib/server/session';
 import makeRequest from '$lib/scripts/util/makeRequest';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 // Fetched here, not via await parent(): that would re-run the root layout's /@me/guilds
 // call (about 3 s, it asks Discord) on every feature click.
-export const load: PageServerLoad = async ({ params, fetch, cookies, url }) => {
+export const load: PageServerLoad = async (event) => {
+ const { params, fetch, cookies, url } = event;
  if (!cookies.get('discord-token')) error(401, 'Authentication required');
 
  // Placeholders and bindings are null while their routes do not answer; the page says so.
@@ -23,8 +25,9 @@ export const load: PageServerLoad = async ({ params, fetch, cookies, url }) => {
  ]);
 
  if (!list.ok || !list.body) {
-  error(
-   502,
+  return settingsError(
+   event,
+   list.ok ? null : list.status,
    'The saved designs could not be loaded. Service did not answer or does not know them.'
   );
  }

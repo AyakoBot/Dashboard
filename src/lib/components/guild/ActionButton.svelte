@@ -85,7 +85,7 @@
    {/if}
    {#if card.consequences?.length}
     <ul class="mt-2 list-disc pl-4.5 text-sm text-paper-dim">
-     {#each card.consequences as line (line)}<li>{line}</li>{/each}
+     {#each card.consequences as line (line)}<li><ChatText text={line} plain /></li>{/each}
     </ul>
    {/if}
    <div class="mt-3 flex flex-wrap gap-2">
@@ -99,6 +99,6 @@
    {#if action.description}<span class="text-sm text-paper-dim">{action.description}</span>{/if}
   </div>
  {/if}
- {#if summary}<p class="mt-2 text-sm text-paper-dim" aria-live="polite">{summary}</p>{/if}
- {#if error}<p class="mt-2 text-sm text-danger" role="alert">{error}</p>{/if}
+ {#if summary}<p class="mt-2 text-sm text-paper-dim" aria-live="polite"><ChatText text={summary} plain /></p>{/if}
+ {#if error}<p class="mt-2 text-sm text-danger" role="alert"><ChatText text={error} plain /></p>{/if}
 </div>

@@ -23,6 +23,7 @@
   required = false,
   searchable = false,
   label,
+  hint,
   id = Math.random().toString(36).substring(7),
   onupdate,
   ontyping,
@@ -36,6 +37,8 @@
   required: boolean;
   searchable?: boolean;
   label: string;
+  /** Shown in the empty list before anything is typed. */
+  hint?: string;
   id?: string;
   onupdate?: (v: TOption[]) => void;
   /** May return a promise: the list says "Searching" until it settles. */
@@ -306,7 +309,7 @@
    {selectSearch}
    {listboxId}
    {searching}
-   hint={type === 'User' ? 'Type a name or paste an ID' : null}
+   hint={hint ?? (type === 'User' ? 'Type a name or paste an ID' : null)}
   />
  </div>
 

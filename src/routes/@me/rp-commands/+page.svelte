@@ -99,7 +99,11 @@
 
  let options = $state<RUser[]>([]);
  let picked = $state<RUser[]>([]);
- const findUsers = async (value: string) => {
+ // The text searched for last: a slow answer to an earlier one is dropped.
+ let latest = '';
+ const findUsers = async (typed: string) => {
+  const value = typed.trim();
+  latest = value;
   if (/^\d{17,20}$/.test(value)) {
    options = [
     {
@@ -117,12 +121,12 @@
    options = [];
    return;
   }
-  options =
-   (await makeRequest(
-    { path: '/users/search', method: 'GET' },
-    { query: `query=${encodeURIComponent(value)}` },
-    fetch
-   )) || [];
+  const found = await makeRequest(
+   { path: '/users/search', method: 'GET' },
+   { query: `query=${encodeURIComponent(value)}` },
+   fetch
+  );
+  if (latest === value) options = found || [];
  };
  // A newly blocked person starts with every command blocked, as /rp block does in Discord.
  const blockUser = (user: RUser | undefined) => {
@@ -168,6 +172,7 @@
     searchable={true}
     type="User"
     label="Block someone"
+    hint="Type the start of a username, or paste a user ID"
     ontyping={findUsers}
     onupdate={(value) => blockUser(value[0])}
     options={options.filter((o) => !people.some((p) => p.target === o.id))}

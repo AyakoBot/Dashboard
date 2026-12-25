@@ -6,14 +6,16 @@ import type { LayoutLoad } from './$types';
 // A universal load: on a client navigation parent() is the server list already in the browser.
 // As a server load it re-ran the root loader's /@me/guilds call (about 3 s) on every server switch.
 export const load: LayoutLoad = async ({ params, parent, fetch }) => {
- const { guilds } = await parent();
+ const { guilds, guildsFailed, user } = await parent();
 
- if (!guilds || guilds.length === 0) {
+ if (!user) {
   throw error(401, {
-   message: 'Not authenticated',
+   message: 'Sign in to open this server.',
    code: 'UNAUTHORIZED'
   });
  }
+
+ if (guildsFailed) throw error(502, 'Your servers could not be loaded. Try again later.');
 
  const guild = guilds.find((g) => g.id === params.guildId);
 
@@ -37,7 +39,11 @@ export const load: LayoutLoad = async ({ params, parent, fetch }) => {
   ? await Promise.all([
      makeRequest({ method: 'GET', path: '/guilds/:guildId/plugins' }, { guildId: guild.id }, fetch),
      makeRequest({ method: 'GET', path: '/guilds/:guildId' }, { guildId: guild.id }, fetch),
-     makeRequest({ method: 'GET', path: '/guilds/:guildId/assistant' }, { guildId: guild.id }, fetch)
+     makeRequest(
+      { method: 'GET', path: '/guilds/:guildId/assistant' },
+      { guildId: guild.id },
+      fetch
+     )
     ])
   : [null, null, null];
 

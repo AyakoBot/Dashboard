@@ -1,5 +1,6 @@
-import { PUBLIC_FORWARD, PUBLIC_HOSTNAME } from '$env/static/public';
+import { PUBLIC_FORWARD } from '$env/static/public';
 import type { EndpointMap } from '$lib/scripts/index.js';
+import { clearSession } from '$lib/server/session';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async (req) => {
@@ -14,11 +15,14 @@ export const load: LayoutServerLoad = async (req) => {
  // The API refuses this token (expired, replaced, or from another app): sign out, so the
  // page offers a fresh sign-in instead of an empty server list.
  if (res?.status === 403) {
-  for (const name of ['discord-id', 'discord-username', 'discord-avatar', 'discord-token']) {
-   req.cookies.delete(name, { path: '/', sameSite: 'strict', httpOnly: false, secure: PUBLIC_HOSTNAME.includes('https') });
-  }
+  // With a session of its own and the Website's, only its own goes: the other may still work,
+  // and the next request tries it.
+  const tokens = req.request.headers.get('cookie')?.match(/(?:^|;\s*)discord-token=/g) ?? [];
+  clearSession(req.cookies, tokens.length < 2);
  }
- const guilds = res?.ok ? ((await res.json().catch(() => null)) as EndpointMap['GET']['/@me/guilds'] | null) : null;
+ const guilds = res?.ok
+  ? ((await res.json().catch(() => null)) as EndpointMap['GET']['/@me/guilds'] | null)
+  : null;
 
  const id = req.cookies.get('discord-id');
  const username = req.cookies.get('discord-username');
@@ -31,6 +35,8 @@ export const load: LayoutServerLoad = async (req) => {
 
  return {
   guilds: guilds || [],
+  /** No list came back, as opposed to an account without servers. */
+  guildsFailed: !guilds,
   user,
   isDev
  };

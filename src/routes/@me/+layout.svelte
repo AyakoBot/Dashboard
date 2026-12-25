@@ -69,7 +69,8 @@
    >
    <StemNav {groups} current={page.url.pathname} />
    {#if data.user}
-    <a href="/@me/logout?logout=true" class="link-quiet mt-6 lg:mt-auto self-start ml-2 text-sm">Sign out</a>
+    <!-- Loading the page is what signs out, so a hover must not preload it. -->
+    <a href="/@me/logout?logout=true" data-sveltekit-preload-data="off" class="link-quiet mt-6 lg:mt-auto self-start ml-2 text-sm">Sign out</a>
    {/if}
   </div>
  </aside>

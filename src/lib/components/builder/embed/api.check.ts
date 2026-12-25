@@ -55,12 +55,14 @@ assert.deepEqual(await deleteEmbed('1', '9', proxy(204)), { ok: true, body: null
 assert.deepEqual(await listEmbeds('1', proxy(200, { rows: 'no' })), { ok: true, body: null });
 assert.deepEqual(await listEmbeds('1', proxy(403, { message: 'Missing Permissions' })), {
  ok: false,
+ status: 403,
  unsure: false,
  message: 'Missing Permissions'
 });
 assert.equal((await createEmbed('1', proxy(504, { message: 'No answer in time' }))).ok, false);
 assert.deepEqual(await createEmbed('1', offline), {
  ok: false,
+ status: null,
  unsure: true,
  message: 'Something went wrong. Try again.'
 });

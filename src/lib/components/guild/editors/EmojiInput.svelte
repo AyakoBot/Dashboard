@@ -4,6 +4,7 @@
   * Service stores it as typed and the bot drops what does not parse, so the format is checked here.
   * 'emotes' fields hold a list of the same; [] clears it.
   */
+ import ChatText from '$lib/components/chat/ChatText.svelte';
  import { page } from '$app/state';
  import type { GETGuildPlugin } from '$lib/scripts/index.js';
  import type { RChannel, RRole } from '@ayako/utility';
@@ -175,5 +176,5 @@
 {/if}
 
 {#if localError || error}
- <p class="mt-1.5 text-sm text-danger" role="alert">{localError || error}</p>
+ <p class="mt-1.5 text-sm text-danger" role="alert"><ChatText text={localError || error} plain /></p>
 {/if}
