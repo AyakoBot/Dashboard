@@ -310,6 +310,7 @@
     {id}
     label={field.label}
     options={channelOptions}
+    hint="No channels found."
     selectedOptions={channels.filter((c) => ids.includes(c.id))}
     maxOpts={many ? 25 : 1}
     minOpts={0}
@@ -323,6 +324,7 @@
     {id}
     label={field.label}
     options={pickable}
+    hint={roles.length ? 'No roles to choose.' : 'No roles found.'}
     selectedOptions={roles.filter((r) => ids.includes(r.id))}
     maxOpts={many ? 25 : 1}
     minOpts={0}

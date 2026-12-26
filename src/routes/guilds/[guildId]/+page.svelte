@@ -12,7 +12,7 @@
  import type { GuildBot } from '$lib/scripts/v3.js';
  import { getMainBotInvite } from '$lib/utils/discord.js';
  import { pluginsOf, refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
- import { isEnabled, parentOf } from '$lib/utils/settingsNav.js';
+ import { hasRunner, isEnabled, parentOf } from '$lib/utils/settingsNav.js';
  import type { PageData } from './$types';
 
  const { data }: { data: PageData } = $props();
@@ -33,17 +33,20 @@
  const features = $derived(
   plugins
    .flatMap((p) => [
-    { setting: p.setting, title: p.title, tag: '', on: isEnabled(p), rows: p.rows, entries: p.multiRow ? p.rows : 0 },
+    { setting: p.setting, title: p.title, tag: '', on: isEnabled(p), runner: hasRunner(guild, p), rows: p.rows, entries: p.multiRow ? p.rows : 0 },
     ...p.extras.flatMap((e) =>
-     'enabled' in e && !parentOf(e) ? [{ setting: e.setting, title: e.title, tag: p.title, on: e.enabled === true, rows: 1, entries: 0 }] : []
+     'enabled' in e && !parentOf(e) ? [{ setting: e.setting, title: e.title, tag: p.title, on: e.enabled === true, runner: hasRunner(guild, p), rows: 1, entries: 0 }] : []
     )
    ])
    .sort((a, b) => a.title.localeCompare(b.title))
  );
- const running = $derived(features.filter((f) => f.on));
+ const running = $derived(features.filter((f) => f.on && f.runner));
  // One group for everything that is off: opening a feature stores its default settings, so a
  // stored row no longer tells a set-up feature from one that was only looked at.
- const switchedOff = $derived(features.filter((f) => !f.on));
+ const idle = $derived([
+  { id: 'l-nobot', label: 'Switched on, bot not found', items: features.filter((f) => f.on && !f.runner) },
+  { id: 'l-off', label: 'Off', items: features.filter((f) => !f.on) }
+ ]);
  // Only the feature bots known to be here: a false `present` is no proof of absence.
  const bots = $derived(
   [...new Map(plugins.filter((p) => p.bot?.present).map((p) => [p.bot!.key, p])).values()].sort((a, b) =>
@@ -69,14 +72,14 @@
    .catch(() => {});
  });
  const members = $derived(guild.approximate_member_count ?? data.details?.memberCount);
- // Only plugin bots were found, so a switched-on feature may have no bot that runs it. Older API
- // builds do not send the field, and there the main bot is on every server that opens.
+ // Only plugin bots were found. Older API builds do not send the field, and there the main bot is
+ // on every server that opens.
  const withoutMain = $derived(guild.hasMainBot === false);
 
  const sentence = $derived(
   loaded === null
    ? 'The feature list could not be loaded'
-   : `${members ? `${members.toLocaleString('en')} members, ` : ''}${running.length} of ${features.length} features ${withoutMain ? 'switched on' : 'running'}`
+   : `${members ? `${members.toLocaleString('en')} members, ` : ''}${running.length} of ${features.length} features running`
  );
 </script>
 
@@ -133,7 +136,7 @@
 
  {#if running.length}
   <section class="relative mt-10" aria-labelledby="l-running">
-   <h2 id="l-running" class="section-label mb-3">{withoutMain ? 'Switched on' : 'Running'}</h2>
+   <h2 id="l-running" class="section-label mb-3">Running</h2>
    <div class="sprout" aria-hidden="true"><Sprig size={54} color="var(--plate-4)" /></div>
    <ol class="index">
     {#each running as p (p.setting)}
@@ -183,11 +186,11 @@
   </section>
  {/if}
 
- {#if switchedOff.length}
-  <section class="relative mt-10" aria-labelledby="l-off">
-   <h2 id="l-off" class="section-label mb-3">Off · {switchedOff.length}</h2>
+ {#each idle.filter((g) => g.items.length) as group (group.id)}
+  <section class="relative mt-10" aria-labelledby={group.id}>
+   <h2 id={group.id} class="section-label mb-3">{group.label} · {group.items.length}</h2>
    <ul class="cols">
-    {#each switchedOff as p (p.setting)}
+    {#each group.items as p (p.setting)}
      <li>
       <a href="{baseURL}/{p.setting}" class="link-quiet"
        >{p.title}{#if p.tag}{' '}<span
@@ -199,7 +202,7 @@
     {/each}
    </ul>
   </section>
- {/if}
+ {/each}
 
  <Flourish class="mx-auto mt-10" />
 </div>

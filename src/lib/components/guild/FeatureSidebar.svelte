@@ -1,8 +1,8 @@
 <script lang="ts">
  /**
   * The v3 features of one server, grouped by their Service category on one stem per group.
-  * The leaf shows the state: enabled, enabled but its own bot is missing, or switched off
-  * (which includes not set up).
+  * The leaf shows the state: running, or switched off (which includes not set up). A plain point
+  * marks a feature that is switched on while no bot for it was found.
   * "/" focuses the filter. The star beside the name keeps the server as a favorite and turns
   * into place when it is set by hand.
   * Recents lists the features last viewed and, under a hairline, last edited in this browser.
@@ -15,13 +15,13 @@
  import { refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
  import { loadRecents, noteViewed, recents } from '$lib/stores/recentFeatures.svelte.js';
  import { isFavoriteServer, toggleFavoriteServer } from '$lib/utils/serverFavorites.js';
- import { groupPlugins, parentOf, pluginState } from '$lib/utils/settingsNav.js';
+ import { groupPlugins, hasRunner, isEnabled, markOf, parentOf } from '$lib/utils/settingsNav.js';
 
  const {
   guild,
   plugins,
   baseURL
- }: { guild: { id: string; name: string }; plugins: GETGuildPlugins | null; baseURL: string } =
+ }: { guild: { id: string; name: string; hasMainBot?: boolean }; plugins: GETGuildPlugins | null; baseURL: string } =
   $props();
 
  let query = $state('');
@@ -53,7 +53,7 @@
     label,
     items: items.flatMap((p) => [
      ...(hit(`${p.title} ${p.name} ${p.description ?? ''}`)
-      ? [{ href: `${baseURL}/${p.setting}`, label: p.title, state: pluginState(p) }]
+      ? [{ href: `${baseURL}/${p.setting}`, label: p.title, state: markOf(isEnabled(p), hasRunner(guild, p)) }]
       : []),
      ...p.extras
       .filter((e) => !parentOf(e) && hit(`${e.title} ${p.title}`))
@@ -62,7 +62,7 @@
        label: e.title,
        tag: p.title,
        // An extra has its own switch only in newer API builds; without it the mark stays plain.
-       state: 'enabled' in e ? (e.enabled ? ('grown' as const) : ('out' as const)) : undefined
+       state: 'enabled' in e ? markOf(!!e.enabled, hasRunner(guild, p)) : undefined
       }))
     ])
    }))

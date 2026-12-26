@@ -37,10 +37,16 @@ export const isEnabled = (p: { enabled?: boolean; rows?: number }) =>
  p.enabled ?? (p.rows ?? 0) > 0;
 
 /**
- * Running when enabled. A feature's own bot is optional: without it the main bot does the
- * work, and `bot.present` can be false while the bot is on the server, so it never counts here.
+ * Whether a bot that runs this feature was found on the server. The main bot runs every feature, so
+ * the feature's own bot only counts where the main bot was not found. Both can be missed while they
+ * are there, so a false is worded as "not found".
  */
-export const pluginState = (p: Plugin): 'grown' | 'out' => (isEnabled(p) ? 'grown' : 'out');
+export const hasRunner = (guild: { hasMainBot?: boolean }, p: Plugin) =>
+ guild.hasMainBot !== false || !!p.bot?.present;
+
+/** The mark of a feature: running when switched on, a plain point where no bot for it was found. */
+export const markOf = (on: boolean, runner: boolean): 'grown' | 'out' | 'node' =>
+ !on ? 'out' : runner ? 'grown' : 'node';
 
 /** v3 plugins grouped by category, groups and plugins sorted by name. */
 export const groupPlugins = (plugins: GETGuildPlugins) => {
