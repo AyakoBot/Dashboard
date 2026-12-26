@@ -6,7 +6,9 @@ import type { PageServerLoad } from './$types';
 // Fetched here, not via await parent(): that would re-run the root layout's /@me/guilds
 // call (about 3 s, it asks Discord) on every feature click.
 export const load: PageServerLoad = async (event) => {
- const { params, fetch, cookies, url } = event;
+ const { params, fetch, cookies, url, depends } = event;
+ // Read again by the page's own Try again, without the layouts.
+ depends('feature:lists');
  if (!cookies.get('discord-token')) error(401, 'Authentication required');
  if (!/^[a-z-]{1,40}$/.test(params.setting)) error(404, 'Unknown feature');
  // The entry a list of child rows belongs to (role picker entries: ?parent=<picker id>).
@@ -49,6 +51,8 @@ export const load: PageServerLoad = async (event) => {
   schema,
   roles: roles ?? [],
   channels: channels ?? [],
+  /** Lists that did not load, as opposed to a server without any. */
+  missing: [...(roles ? [] : ['roles']), ...(channels ? [] : ['channels'])],
   guildId: params.guildId,
   setting: params.setting,
   parent

@@ -38,7 +38,10 @@ export const load: LayoutLoad = async ({ params, parent, fetch }) => {
  const [plugins, details, assistant] = guild.hasBot
   ? await Promise.all([
      makeRequest({ method: 'GET', path: '/guilds/:guildId/plugins' }, { guildId: guild.id }, fetch),
-     makeRequest({ method: 'GET', path: '/guilds/:guildId' }, { guildId: guild.id }, fetch),
+     // Only for the member count, which newer API builds send with the server list.
+     guild.approximate_member_count
+      ? null
+      : makeRequest({ method: 'GET', path: '/guilds/:guildId' }, { guildId: guild.id }, fetch),
      makeRequest(
       { method: 'GET', path: '/guilds/:guildId/assistant' },
       { guildId: guild.id },

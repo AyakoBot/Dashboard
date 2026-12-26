@@ -3,20 +3,16 @@
   * A server Ayako is not on: one taped slip with the invite, in the sign-in sheet's
   * composition. Coming back from Discord's tab re-checks on its own.
   */
- import { PUBLIC_ID } from '$env/static/public';
  import { invalidateAll } from '$app/navigation';
  import Bloom from '$lib/components/design/Bloom.svelte';
  import Sprig from '$lib/components/design/Sprig.svelte';
  import Tape from '$lib/components/design/Tape.svelte';
- import { getGuildIconUrl } from '$lib/utils/discord.js';
+ import { getGuildIconUrl, getMainBotInvite } from '$lib/utils/discord.js';
 
  const { guild }: { guild: { id: string; name: string; icon: string | null } } = $props();
 
  const icon = $derived(getGuildIconUrl(guild.id, guild.icon));
- // The main bot's own permission set, as used by invite.ayakobot.com, with this server preselected.
- const invite = $derived(
-  `https://discord.com/oauth2/authorize?client_id=${PUBLIC_ID}&permissions=1642787630327&scope=bot+applications.commands&guild_id=${guild.id}&disable_guild_select=true`
- );
+ const invite = $derived(getMainBotInvite(guild.id));
 
  let invited = $state(false);
  let checking = $state(false);

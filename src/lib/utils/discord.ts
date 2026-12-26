@@ -1,4 +1,9 @@
 // Discord CDN utilities
+import { PUBLIC_ID } from '$env/static/public';
+
+/** Discord's add page for the main bot: the permission set of invite.ayakobot.com, server preselected. */
+export const getMainBotInvite = (guildId: string) =>
+ `https://discord.com/oauth2/authorize?client_id=${PUBLIC_ID}&permissions=1642787630327&scope=bot+applications.commands&guild_id=${guildId}&disable_guild_select=true`;
 
 /**
  * Whether a user may configure a guild: owner, Administrator or Manage Server.

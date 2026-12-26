@@ -10,7 +10,17 @@
  // Discord's return lands on /?reload=true without the session cookies; the layout then loads
  // the page again with them. Until that happens the sheet says so, instead of asking to sign in.
  const returning = $derived(page.url.searchParams.has('reload'));
- const failed = $derived(page.url.searchParams.has('failed'));
+ // Set by /login when the API took no code; the wait is in seconds.
+ const failed = $derived.by(() => {
+  const why = page.url.searchParams.get('failed');
+  if (why === null) return '';
+  const minutes = Math.min(10, Math.ceil(Number(page.url.searchParams.get('wait')) / 60));
+  if (why === '429' && minutes > 0) {
+   return `Too many sign-in attempts. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+  }
+  if (why === '503') return 'Too many people are signing in at once. Try again in a few seconds.';
+  return 'Discord did not complete the sign-in. Try again.';
+ });
 </script>
 
 <svelte:head>
@@ -33,7 +43,7 @@
   {:else}
   <h1 id="signin-title" class="mt-2 font-display text-[2rem] font-600 leading-tight">Sign in to continue</h1>
   {#if failed}
-   <p class="mt-3 font-500 text-petal-ink" role="alert">Discord did not complete the sign-in. Try again.</p>
+   <p class="mt-3 font-500 text-petal-ink" role="alert">{failed}</p>
   {/if}
   <p class="mt-3 text-[1.0625rem] leading-relaxed text-quill-soft">
    The dashboard uses your Discord account to find the servers you manage.

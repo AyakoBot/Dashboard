@@ -10,6 +10,7 @@
  import Sprig from '$lib/components/design/Sprig.svelte';
  import NotJoined from '$lib/components/guild/NotJoined.svelte';
  import type { GuildBot } from '$lib/scripts/v3.js';
+ import { getMainBotInvite } from '$lib/utils/discord.js';
  import { pluginsOf, refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
  import { isEnabled, parentOf } from '$lib/utils/settingsNav.js';
  import type { PageData } from './$types';
@@ -67,12 +68,15 @@
    })
    .catch(() => {});
  });
- const members = $derived(data.details?.memberCount);
+ const members = $derived(guild.approximate_member_count ?? data.details?.memberCount);
+ // Only plugin bots were found, so a switched-on feature may have no bot that runs it. Older API
+ // builds do not send the field, and there the main bot is on every server that opens.
+ const withoutMain = $derived(guild.hasMainBot === false);
 
  const sentence = $derived(
   loaded === null
    ? 'The feature list could not be loaded'
-   : `${members ? `${members.toLocaleString('en')} members, ` : ''}${running.length} of ${features.length} features running`
+   : `${members ? `${members.toLocaleString('en')} members, ` : ''}${running.length} of ${features.length} features ${withoutMain ? 'switched on' : 'running'}`
  );
 </script>
 
@@ -106,20 +110,30 @@
   </button>
  {/if}
 
+ {#if !withoutMain || bots.length}
  <p class="bots relative mt-4 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs text-paper-dim" aria-label="Bots on this server">
-  <span class="inline-flex items-center gap-1.5">
-   <Leaf state="grown" />Ayako
-  </span>
+  {#if !withoutMain}
+   <span class="inline-flex items-center gap-1.5">
+    <Leaf state="grown" />Ayako
+   </span>
+  {/if}
   {#each bots as p, i (p.bot!.key)}
    <span class="inline-flex items-center gap-1.5" style="--i:{Math.min(i + 1, 6)}">
     <Leaf state="grown" />Ayako | {p.name}
    </span>
   {/each}
  </p>
+ {/if}
+ {#if withoutMain}
+  <p class="relative mt-4 text-sm text-paper-dim">
+   The main Ayako bot was not found on this server. Features without a bot of their own need it.
+   <a class="link-quiet" href={getMainBotInvite(guild.id)} target="_blank" rel="noopener noreferrer">Add it to this server</a>
+  </p>
+ {/if}
 
  {#if running.length}
   <section class="relative mt-10" aria-labelledby="l-running">
-   <h2 id="l-running" class="section-label mb-3">Running</h2>
+   <h2 id="l-running" class="section-label mb-3">{withoutMain ? 'Switched on' : 'Running'}</h2>
    <div class="sprout" aria-hidden="true"><Sprig size={54} color="var(--plate-4)" /></div>
    <ol class="index">
     {#each running as p (p.setting)}

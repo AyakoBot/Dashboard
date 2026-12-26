@@ -68,7 +68,8 @@ type GETEndpointMap = {
  // ++++ Documented ++++
  // @me
  '/@me': GETSelf;
- '/@me/guilds': GETSelfGuilds;
+ // hasMainBot: false means that only plugin bots were found. Older API builds leave it out.
+ '/@me/guilds': (GETSelfGuilds[number] & { hasMainBot?: boolean })[];
 
  '/@me/short-urls': GETShortUrls;
  '/@me/short-urls/:id/uses': GETShortUrlUses;

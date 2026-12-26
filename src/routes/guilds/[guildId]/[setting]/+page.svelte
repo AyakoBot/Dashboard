@@ -17,8 +17,9 @@
  import { pluginsOf, refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
  import { addNotification } from '$lib/stores/notifications.svelte.js';
  import { noteEdited } from '$lib/stores/recentFeatures.svelte.js';
+ import { getMainBotInvite } from '$lib/utils/discord.js';
  import { parentOf } from '$lib/utils/settingsNav.js';
- import { goto } from '$app/navigation';
+ import { goto, invalidate } from '$app/navigation';
  import { resolve } from '$app/paths';
  import { navigating, page } from '$app/state';
  import { setContext, tick, untrack } from 'svelte';
@@ -57,11 +58,18 @@
   void memberNames(data.guildId, missing).then((found) => Object.assign(users, found));
  });
  setContext<MentionNames>(mentionNames, {
-  channel: (id) => data.channels.find((c) => c.id === id)?.name ?? 'deleted-channel',
-  role: (id) => data.roles.find((r) => r.id === id) ?? { name: 'deleted-role' },
+  channel: (id) => data.channels.find((c) => c.id === id)?.name ?? (data.missing.includes('channels') ? id : 'deleted-channel'),
+  role: (id) => data.roles.find((r) => r.id === id) ?? { name: data.missing.includes('roles') ? id : 'deleted-role' },
   user: (id) => users[id] ?? id,
   setting: () => null
  });
+
+ let retrying = $state(false);
+ const retryLists = async () => {
+  if (retrying) return;
+  retrying = true;
+  await invalidate('feature:lists').finally(() => (retrying = false));
+ };
 
  /**
   * Writes the open entry or section into the address (?row=, ?section=), so a reload, Back or a
@@ -579,6 +587,15 @@
   return { name: bot.name ?? `Ayako | ${plugin.name}`, href: url.href };
  });
 
+ // A feature without its own bot, on a server where only plugin bots were found. The bot list can
+ // lose entries, so the page never says that the feature does not run.
+ const needsMain = $derived(
+  data.guild.hasMainBot === false &&
+   (pluginsOf(data.guildId, data.plugins) ?? []).some(
+    (p) => !p.bot && (p.setting === data.setting || p.extras.some((e) => e.setting === data.setting))
+   )
+ );
+
  // Neighbouring fields hidden for the same reason share one row that names them all.
  type Part = { field: Field } | { key: string; labels: string[]; reason: string };
  const parts = (fields: Field[]) =>
@@ -617,6 +634,28 @@
      {ownBot.name} is this feature's own bot.
      <a class="link-quiet" href={ownBot.href} target="_blank" rel="noopener noreferrer">Add it to this server</a>
     </p>
+   {/if}
+   {#if needsMain}
+    <p class="mt-3 text-sm text-paper-dim">
+     The main Ayako bot was not found on this server. This feature needs it.
+     <a class="link-quiet" href={getMainBotInvite(data.guildId)} target="_blank" rel="noopener noreferrer">Add it to this server</a>
+    </p>
+   {/if}
+   {#if data.missing.length}
+    <!-- Without its list a field cannot name what is stored and would pass for unset. -->
+    <p class="mt-4 text-paper" role="alert">
+     The {data.missing.join(' and ')} of this server could not be loaded, so fields that use them look empty.
+    </p>
+    <!-- aria-disabled, so a keyboard user keeps focus on it while the lists are read again. -->
+    <button
+     type="button"
+     class="btn-secondary mt-3 px-4 py-2 text-sm"
+     aria-disabled={retrying}
+     aria-busy={retrying}
+     onclick={retryLists}
+    >
+     Try again
+    </button>
    {/if}
   </header>
 
