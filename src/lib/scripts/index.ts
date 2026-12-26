@@ -28,8 +28,6 @@ import type { GETResponse as GETPunishments } from '@ayako/server/src/routes/v1/
 import type { GETResponse as GETPunishment } from '@ayako/server/src/routes/v1/punishments/[punishmentId]/+server';
 // QOTD
 import type { GETResponse as GETqotd } from '@ayako/server/src/routes/v1/qotd/+server';
-// Linked-Roles Decoration
-import type { GETResponse as GETLinkedRolesDecoration } from '@ayako/server/src/routes/v1/guilds/[guildId]/linked-roles/[settingsId]/decoration/+server';
 // Bot
 import type { GETResponse as GETBotArtworks } from '@ayako/server/src/routes/v1/bot/artworks/+server';
 import type { GETResponse as GETBotContributers } from '@ayako/server/src/routes/v1/bot/contributers/+server';
@@ -90,7 +88,6 @@ type GETEndpointMap = {
  '/guilds/:guildId/plugins': GETGuildPlugins;
  '/guilds/:guildId/plugins/:setting': GETGuildPlugin;
  '/guilds/:guildId/assistant': GETAssistant;
- '/guilds/:guildId/linked-roles/:settingsId/decoration': GETLinkedRolesDecoration;
 
  // QOTD
  '/qotd': GETqotd;
@@ -183,7 +180,6 @@ export type EndpointArgMap = {
  '/guilds/:guildId/settings/appeal-questions': 'guildId';
  '/guilds/:guildId': 'guildId';
  '/guilds/:guildId/lb': 'guildId';
- '/guilds/:guildId/linked-roles/:settingsId/decoration': 'guildId' | 'settingsId';
  '/punishments/:punishmentId/appeal': 'punishmentId';
  '/punishments/:punishmentId/status': 'punishmentId';
  '/url-scan/:scanId': 'scanId';
@@ -197,9 +193,4 @@ export type EndpointArgMap = {
  '/guilds/:guildId/assistant/actions/:actionId': 'guildId' | 'actionId';
 } & Record<string, never>;
 
-export type {
- GETGuildPlugin,
- GETGuildPlugins,
- POSTGuildPluginRow,
- DELETEGuildPluginRow
-};
+export type { GETGuildPlugin, GETGuildPlugins, POSTGuildPluginRow, DELETEGuildPluginRow };
