@@ -1,5 +1,6 @@
 import { PUBLIC_FORWARD } from '$env/static/public';
 import type { EndpointMap } from '$lib/scripts/index.js';
+import { record } from '$lib/server/metrics.js';
 import { clearSession } from '$lib/server/session';
 import type { LayoutServerLoad } from './$types';
 
@@ -19,6 +20,7 @@ export const load: LayoutServerLoad = async (req) => {
   // and the next request tries it.
   const tokens = req.request.headers.get('cookie')?.match(/(?:^|;\s*)discord-token=/g) ?? [];
   clearSession(req.cookies, tokens.length < 2);
+  if (tokens.length < 2) record({ t: 'session', event: 'ended' });
  }
  const guilds = res?.ok
   ? ((await res.json().catch(() => null)) as EndpointMap['GET']['/@me/guilds'] | null)

@@ -1,4 +1,6 @@
 import { PUBLIC_API } from '$env/static/public';
+import { describeCall, isChange, outcomeOf, type Method } from '$lib/metrics/events.js';
+import { record, recordActive } from '$lib/server/metrics.js';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import z from 'zod';
@@ -50,6 +52,8 @@ const handler: RequestHandler = async (req) => {
  if (!token) return error(401, 'Authentication required');
 
  const url = `${PUBLIC_API}${path}`;
+ const sentMethod = (method ?? req.request.method) as Method;
+ const started = performance.now();
 
  const response = await fetch(url, {
   headers: {
@@ -75,6 +79,20 @@ const handler: RequestHandler = async (req) => {
   }
   return null;
  });
+
+ const answered = response instanceof Response ? response : null;
+ const call = describeCall(sentMethod, path);
+ record({
+  t: 'upstream',
+  method: sentMethod,
+  ...call,
+  status: answered?.status ?? 0,
+  outcome: answered ? outcomeOf(answered.status) : response === 'timeout' ? 'timeout' : 'network',
+  ms: Math.round(performance.now() - started)
+ });
+ const userId = req.cookies.get('discord-id');
+ if (answered?.ok && userId) await recordActive('user', userId);
+ if (answered?.ok && isChange(sentMethod, call)) await recordActive('server', path.split('/')[2]);
 
  if (response === 'timeout') return error(504, 'No answer in time');
  if (!response) return error(500, 'Internal server error');

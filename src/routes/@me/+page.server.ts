@@ -1,4 +1,5 @@
 import { PUBLIC_HOSTNAME, PUBLIC_ID } from '$env/static/public';
+import { record } from '$lib/server/metrics.js';
 import { requireSession } from '$lib/server/session';
 import { redirect, type Actions } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types.js';
@@ -39,6 +40,7 @@ export const actions = {
    secure: PUBLIC_HOSTNAME.includes('https')
   });
 
+  record({ t: 'signin', step: 'start', result: 'ok' });
   throw redirect(
    307,
    `${baseLoginURL}${[...mandatoryScopes, ...acceptedScopes].join('+')}&state=${state}`

@@ -10,6 +10,7 @@
  import KeyboardShortcutsModal from '$lib/components/layout/KeyboardShortcutsModal.svelte';
  import NotificationToast, { addNotification } from '$lib/components/layout/NotificationToast.svelte';
  import ServerRail from '$lib/components/layout/ServerRail.svelte';
+ import { reportView, startReporting } from '$lib/metrics/browser.js';
  import { ui } from '$lib/stores/ui.svelte.js';
  import { handleKeyboardShortcut, type KeyboardShortcuts } from '$lib/utils/keyboardShortcuts.js';
  import { onMount, type Snippet } from 'svelte';
@@ -54,6 +55,13 @@
  });
 
  afterNavigate(({ from, to, type }) => {
+  // The return from a sign-in reloads at once (above) and counts after that. The page's own state
+  // is used because the first call comes without a route.
+  if (!page.url.searchParams.has('reload') && from?.url.pathname !== to?.url.pathname) {
+   reportView(page.route.id, page.error ? undefined : page.params.setting);
+   // The first call is for the page that was opened, whose loading is measured.
+   if (type === 'enter') startReporting();
+  }
   if (!mainElement || !to || from?.url.pathname === to.url.pathname) return;
   mainElement.scrollTop = type === 'popstate' ? (offsets.get(to.url.href) ?? 0) : 0;
  });

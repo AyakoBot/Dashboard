@@ -1,5 +1,7 @@
 import { env } from '$env/dynamic/private';
 import { PUBLIC_API, PUBLIC_HOSTNAME } from '$env/static/public';
+import { outcomeOf, type SignInResult } from '$lib/metrics/events.js';
+import { record } from '$lib/server/metrics.js';
 import type { Returned as GETLogin } from '@ayako/server/src/routes/login/+server.ts';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
@@ -15,11 +17,23 @@ const failure = (res: Response | null) => {
   : 'failed=true';
 };
 
+const returnedWith = (result: SignInResult) => record({ t: 'signin', step: 'return', result });
+
+const refusalOf = (res: Response | null): SignInResult => {
+ if (res?.status === 429) return 'limited';
+ // A 503 without the seconds to wait is an outage.
+ if (res?.status === 503 && res.headers.has('retry-after')) return 'busy';
+ return res && res.status < 500 ? 'refused' : 'failed';
+};
+
 export const load: PageServerLoad = async (event) => {
  await event.parent();
 
  const code = event.url.searchParams.get('code');
- if (!code) redirect(307, '/');
+ if (!code) {
+  returnedWith('no_code');
+  redirect(307, '/');
+ }
 
  // A server id marks a guild's custom client (the RP command grant); its answer sets no cookies.
  // Any other return must carry the state this browser was given when it started the sign-in, or
@@ -32,9 +46,13 @@ export const load: PageServerLoad = async (event) => {
    path: '/login',
    secure: PUBLIC_HOSTNAME.includes('https')
   });
-  if (!started || returned !== started) redirect(307, '/?failed=true');
+  if (!started || returned !== started) {
+   returnedWith('state_mismatch');
+   redirect(307, '/?failed=true');
+  }
  }
 
+ const started = performance.now();
  const res = await event
   .fetch(
    `${PUBLIC_API.split(/\//g)
@@ -54,14 +72,31 @@ export const load: PageServerLoad = async (event) => {
    }
   )
   .catch(() => null);
+ record({
+  t: 'upstream',
+  method: 'GET',
+  path: '/login',
+  status: res?.status ?? 0,
+  outcome: res ? outcomeOf(res.status) : 'network',
+  ms: Math.round(performance.now() - started)
+ });
 
  // Back to the sign-in page, which says why it did not work; /login itself only handles Discord's return.
- if (!res?.ok) throw redirect(307, `/?${failure(res)}`);
+ if (!res?.ok) {
+  returnedWith(refusalOf(res));
+  throw redirect(307, `/?${failure(res)}`);
+ }
  // The API keeps a custom client's token, but it is no dashboard session, so it never replaces
  // the cookies.
- if (state) throw redirect(307, '/');
+ if (state) {
+  returnedWith('grant');
+  throw redirect(307, '/');
+ }
 
- const json = (await res.json()) as GETLogin;
+ const json = (await res.json().catch((e) => {
+  returnedWith('failed');
+  throw e;
+ })) as GETLogin;
 
  const basicCookieOptions: Parameters<typeof event.cookies.set>[2] = {
   expires: new Date(Date.now() + json.expires * 1000),
@@ -77,5 +112,6 @@ export const load: PageServerLoad = async (event) => {
  event.cookies.set('discord-avatar', json.avatar, basicCookieOptions);
  event.cookies.set('discord-token', json.access_token, basicCookieOptions);
 
+ returnedWith('ok');
  throw redirect(307, '/?reload=true');
 };

@@ -24,7 +24,10 @@ declare global {
    /** A dialog is open: Back closes it. Holds that dialog's id. */
    modal?: number;
   }
-  // interface Platform {}
+  interface Platform {
+   /** Cloudflare's request context; missing outside a Worker. */
+   ctx?: { waitUntil(promise: Promise<unknown>): void };
+  }
  }
 }
 
