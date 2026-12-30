@@ -45,7 +45,7 @@ assert.deepEqual(net.calls[0], {
 });
 
 net = answer(504, { message: 'No answer in time' });
-assert.deepEqual(await deleteDesign('1', '9', net.fetchFn), { ok: false, unsure: true, message: 'No answer in time' });
+assert.deepEqual(await deleteDesign('1', '9', net.fetchFn), { ok: false, status: 504, unsure: true, message: 'No answer in time' });
 assert.equal(net.calls[0].method, 'DELETE');
 assert.equal((await deleteDesign('1', '9', dead)).unsure, true);
 // A 2xx whose body is not the schema is not trusted.
@@ -83,7 +83,7 @@ assert.deepEqual(await saveDesign('1', '9', [], answer(422, { message: 'Unknown 
  path: '0.2.1'
 });
 assert.equal((await saveDesign('1', '9', [], answer(413, { message: 'Payload Too Large' }).fetchFn)).state, 'refused');
-assert.equal((await saveDesign('1', '9', [], answer(413).fetchFn)).message, 'This design is larger than the API accepts.');
+assert.equal((await saveDesign('1', '9', [], answer(413).fetchFn)).message, 'This message is larger than the API accepts.');
 assert.deepEqual(await saveDesign('1', '9', [], answer(504).fetchFn), { state: 'unsure' });
 assert.deepEqual(await saveDesign('1', '9', [], dead), { state: 'unsure' });
 assert.deepEqual(await saveDesign('1', '9', [], answer(404, { message: 'Not Found' }).fetchFn), { state: 'unavailable', message: null });

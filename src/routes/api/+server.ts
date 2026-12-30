@@ -101,9 +101,10 @@ const handler: RequestHandler = async (req) => {
   const responseText = await response.text();
   if (!responseText.includes('Required OAuth2 scope is missing')) {
    // A send body can hold a webhook URL and a secret write holds a bot token: credentials,
-   // never logged.
-   const credential = path.endsWith('/send') || path.includes('/secrets/');
-   console.log(responseText, credential ? '[body not logged]' : validBody.data.body);
+   // never logged. Nor is what a person keeps in a design of their own.
+   const unlogged =
+    path.endsWith('/send') || path.includes('/secrets/') || path.startsWith('/@me/designs/');
+   console.log(responseText, unlogged ? '[body not logged]' : validBody.data.body);
   }
   // Pass the API's own reason through, so it reaches the UI. Where the API wrote a sentence for
   // the user (say), that one is shown.
@@ -114,6 +115,7 @@ const handler: RequestHandler = async (req) => {
      say?: string;
      fields?: unknown;
      setting?: unknown;
+     path?: unknown;
     };
    } catch {
     return undefined;
@@ -122,10 +124,15 @@ const handler: RequestHandler = async (req) => {
   const message =
    (typeof refusal?.say === 'string' ? refusal.say : refusal?.message) ?? response.statusText;
   // A refusal can name the fields it waits for, or the feature it needs (`setting`); the
-  // settings page links to them.
+  // settings page links to them. For a design it names the place of the refused component
+  // (`path`), which the builder opens.
   const setting = typeof refusal?.setting === 'string' ? refusal.setting : undefined;
-  if (Array.isArray(refusal?.fields) || setting)
-   return json({ message, fields: refusal?.fields, setting }, { status: response.status });
+  const at = typeof refusal?.path === 'string' ? refusal.path : undefined;
+  if (Array.isArray(refusal?.fields) || setting || at !== undefined)
+   return json(
+    { message, fields: refusal?.fields, setting, path: at },
+    { status: response.status }
+   );
   return error(response.status, message);
  }
 

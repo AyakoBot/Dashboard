@@ -40,6 +40,7 @@
   T,
   textsOf,
   type Binding,
+  type ButtonNode,
   type Issue,
   type Placement,
   type Result,
@@ -53,7 +54,8 @@
   problems,
   group,
   bindings,
-  attach = null
+  attach = null,
+  linksOnly = false
  }: {
   tree: Tree;
   /** The path of the open component. */
@@ -69,6 +71,8 @@
    * show. null where nothing can be attached, which also keeps the File component off the list.
    */
   attach?: { all: string[]; media: string[] } | null;
+  /** A person's own design: link buttons only, no selects, no placeholders. */
+  linksOnly?: boolean;
  } = $props();
 
  const uid = $props.id();
@@ -171,7 +175,7 @@
  const spots = $derived(placements(tree, selected));
  let where = $derived(spots[0].where);
  const spot = $derived(spots.find((candidate) => candidate.where === where) ?? spots[0]);
- const addable = $derived(addableInside(tree, spot.parent, !!attach));
+ const addable = $derived(addableInside(tree, spot.parent, !!attach, linksOnly));
  const spotLabel = (place: Placement) => {
   const anchor = place.anchor ? getNode(tree, place.anchor) : null;
   const name = anchor ? kindNames[anchor.type].toLowerCase() : '';
@@ -192,7 +196,15 @@
   { value: style.Danger, label: 'Red' },
   { value: style.Link, label: 'Link' }
  ];
- const mediaHint = 'A link to an image, or one placeholder that stands for an image.';
+ const mediaHint = $derived(
+  linksOnly ? 'A link to an image.' : 'A link to an image, or one placeholder that stands for an image.'
+ );
+ /** Turns a pasted button that calls the bot into a link button without a link yet. */
+ const makeLink = (button: ButtonNode) => {
+  delete button.custom_id;
+  button.url ??= '';
+  button.style = style.Link;
+ };
 
  const addOption = (select: SelectNode) => {
   const options = (select.options ??= []);
@@ -325,7 +337,7 @@
    {/each}
   </ul>
  {:else}
-  <p class="mt-3 text-paper-dim">This design has no components yet.</p>
+  <p class="mt-3 text-paper-dim">This message has no components yet.</p>
  {/if}
 
  <div class="mt-4">
@@ -353,7 +365,7 @@
   <div class="mt-2 flex flex-wrap gap-2">
    {#each addable as kind (kind)}
     <Button variant="secondary" size="xs" onclick={() => {
-      const result = addNode(tree, spot.parent, kind, spot.index, !!attach);
+      const result = addNode(tree, spot.parent, kind, spot.index, !!attach, linksOnly);
       apply(result);
       if (result.ok) void revealNew();
      }}>
@@ -437,11 +449,11 @@
      Up to {limits.sectionTexts} texts on the left and one accessory on the right. A new accessory replaces the current one.
     </p>
     <div class="mt-2 flex flex-wrap gap-2">
-     <Button variant="secondary" size="sm" onclick={() => apply(setAccessory(tree, path, 'button'))}>New button accessory</Button>
+     <Button variant="secondary" size="sm" onclick={() => apply(setAccessory(tree, path, 'button', linksOnly))}>New button accessory</Button>
      <Button variant="secondary" size="sm" onclick={() => apply(setAccessory(tree, path, 'thumbnail'))}>New thumbnail accessory</Button>
     </div>
    {:else if node.type === T.Row}
-    <p class="mt-3 text-sm text-paper-dim">A row holds up to {limits.rowButtons} buttons, or one select menu.</p>
+    <p class="mt-3 text-sm text-paper-dim">A row holds up to {limits.rowButtons} buttons{linksOnly ? '.' : ', or one select menu.'}</p>
    {:else if node.type === T.Separator}
     <div class="mt-3">
      <Switch name="{uid}-divider" title="Divider line" size="sm" checked={node.divider !== false} onchange={(on) => (node.divider = on)} />
@@ -490,6 +502,7 @@
     {@const id = node.custom_id ?? ''}
     {@const bound = node.style !== style.Link && !id.startsWith(idPrefix)}
     {@render line('label', 'Label', node.label ?? '', (value) => (node.label = value || undefined), limits.buttonLabel, true, '')}
+    {#if !linksOnly}
     <div class="mt-3">
      <p id="{uid}-style" class="font-500 text-paper">Style</p>
      <div class="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="{uid}-style">
@@ -511,8 +524,13 @@
       {/each}
      </div>
     </div>
+    {/if}
     {#if node.style === style.Link}
      {@render line('url', 'Link', node.url ?? '', (value) => (node.url = value), limits.buttonUrl, true, 'Opens in the browser of the member who presses the button.')}
+    {:else if linksOnly}
+     <div class="mt-3">
+      <Button variant="secondary" size="sm" onclick={() => makeLink(node)}>Make it a link button</Button>
+     </div>
     {:else}
      {#if bindings}
       <div class="mt-3">
@@ -550,7 +568,7 @@
     <div class="mt-3">
      <Switch name="{uid}-off" title="Disabled" size="sm" checked={node.disabled === true} onchange={(on) => (node.disabled = on || undefined)} />
     </div>
-   {:else if isSelect(node)}
+   {:else if isSelect(node) && !linksOnly}
     {@render customId(node.custom_id, (value) => (node.custom_id = value))}
     {@render line('placeholder', 'Placeholder', node.placeholder ?? '', (value) => (node.placeholder = value || undefined), limits.selectPlaceholder, true, 'Shown while nothing is picked.')}
     <div class="mt-3 grid grid-cols-2 gap-3">

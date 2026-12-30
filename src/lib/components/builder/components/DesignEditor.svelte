@@ -32,23 +32,24 @@
  let {
   guildId,
   rowId,
-  groups,
-  bindings,
-  selected = $bindable(),
+  groups = null,
+  bindings = null,
+  selected = $bindable(null),
   stash,
   ondirty,
   onsaved
  }: {
-  guildId: string;
+  /** null for a person's own design, which has no feature, no placeholders and no bot actions. */
+  guildId: string | null;
   rowId: string;
-  groups: PlaceholderGroup[] | null;
+  groups?: PlaceholderGroup[] | null;
   /** The actions a button can call; null while the API does not list them. */
-  bindings: Binding[] | null;
+  bindings?: Binding[] | null;
   /** The setting of the feature this message is for. */
-  selected: string | null;
+  selected?: string | null;
   stash: Map<string, Stashed>;
   ondirty: (rowId: string, dirty: boolean) => void;
-  onsaved: () => void;
+  onsaved?: () => void;
  } = $props();
 
  // Read once: the page creates a new editor for every entry.
@@ -63,7 +64,12 @@
  const current = $derived(canon(tree));
  const dirty = $derived(stored === null ? tree.length > 0 : current !== stored);
  const problems = $derived(
-  issues(tree, { isPlaceholder, bindings, notMedia: (value) => notMediaPlaceholder(value, group) })
+  issues(tree, {
+   isPlaceholder: guildId ? isPlaceholder : () => false,
+   bindings,
+   notMedia: (value) => notMediaPlaceholder(value, group),
+   linksOnly: !guildId
+  })
  );
  /** Why Save is off although there are changes, or null. */
  const blocked = $derived(blockReason(problems, 'saved'));
@@ -118,7 +124,7 @@
   if (size > bodyLimit) {
    saveNote = {
     ok: false,
-    text: `This design is ${Math.ceil(size / 1024)} KB of JSON. The API accepts ${bodyLimit / 1024} KB, so it was not sent.`
+    text: `This message is ${Math.ceil(size / 1024)} KB of JSON. The API accepts ${bodyLimit / 1024} KB, so it was not sent.`
    };
    return;
   }
@@ -142,7 +148,7 @@
     if (current === sentCanon && stored !== sentCanon) tree = back as Tree;
    } else stored = sentCanon;
    saveNote = { ok: true, text: 'Saved.' };
-   onsaved();
+   onsaved?.();
    void keepFocus();
   } else if (res.state === 'refused') {
    saveNote = { ok: false, text: res.message };
@@ -150,7 +156,7 @@
   } else if (res.state === 'unavailable') {
    saveNote = {
     ok: false,
-    text: res.message ?? 'Saving from the dashboard is not available yet. Copy the JSON to keep this design.'
+    text: res.message ?? 'Saving from the dashboard is not available yet. Copy the JSON to keep this message.'
    };
   } else {
    // The write may have landed after the timeout: look at what is stored, keep the draft.
@@ -161,12 +167,12 @@
     saveNote =
      stored === sentCanon
       ? { ok: true, text: 'Saved.' }
-      : { ok: false, text: 'No answer in time, and the design was not saved. Your changes are still here.' };
-    if (stored === sentCanon) onsaved();
+      : { ok: false, text: 'No answer in time, and the message was not saved. Your changes are still here.' };
+    if (stored === sentCanon) onsaved?.();
    } else {
     saveNote = {
      ok: false,
-     text: 'No answer in time. It is unclear whether the design was saved. Your changes are still here.'
+     text: 'No answer in time. It is unclear whether the message was saved. Your changes are still here.'
     };
    }
   }
@@ -185,14 +191,18 @@
 
 <div class="mt-10" bind:this={root}>
  {#if loading}
-  <p class="text-paper-dim" role="status">Loading the design.</p>
+  <p class="text-paper-dim" role="status">Loading the message.</p>
  {:else}
   {#if stored === null}
    <div class="panel p-4 mb-6">
-    <p class="text-paper">This design could not be loaded. {loadMessage ?? ''}</p>
+    <p class="text-paper">This message could not be loaded. {loadMessage ?? ''}</p>
     <p class="mt-1 text-sm text-paper-dim max-w-prose">
-     Saving is off until it loads. A message built here can still be copied as JSON and imported in Discord with
-     <span class="chip">/component-builder create</span>.
+     {#if guildId}
+      Saving is off until it loads. A message built here can still be copied as JSON and imported in Discord with
+      <span class="chip">/component-builder create</span>.
+     {:else}
+      Saving is off until it loads. A message built here can still be copied as JSON.
+     {/if}
     </p>
     <div class="mt-3">
      <Button variant="secondary" size="sm" onclick={load}>Try again</Button>
@@ -200,9 +210,9 @@
    </div>
   {/if}
 
-  <Workbench bind:tree bind:open {problems} {group} {bindings}>
+  <Workbench bind:tree bind:open {problems} {group} {bindings} linksOnly={!guildId}>
    {#snippet side(insert)}
-    <PlaceholderPanel {groups} bind:selected oninsert={insert} />
+    {#if guildId}<PlaceholderPanel {groups} bind:selected oninsert={insert} />{/if}
    {/snippet}
    {#snippet notes()}
     {#if blocked}<p class="mb-1.5 text-sm text-warning">{blocked}</p>{/if}

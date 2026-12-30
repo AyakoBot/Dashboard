@@ -47,11 +47,14 @@
   { id: 'l-nobot', label: 'Switched on, bot not found', items: features.filter((f) => f.on && !f.runner) },
   { id: 'l-off', label: 'Off', items: features.filter((f) => !f.on) }
  ]);
- // Only the feature bots known to be here: a false `present` is no proof of absence.
+ // Only the feature bots known to be here: a false `present` is no proof of absence. Several
+ // features can share one bot, so it goes by its own name; only newer API builds send that.
+ const nameOf = (p: (typeof plugins)[number]) =>
+  (p.bot as { name?: string } | null)?.name ?? `Ayako | ${p.name}`;
  const bots = $derived(
-  [...new Map(plugins.filter((p) => p.bot?.present).map((p) => [p.bot!.key, p])).values()].sort((a, b) =>
-   a.name.localeCompare(b.name)
-  )
+  [...new Map(plugins.filter((p) => p.bot?.present).map((p) => [p.bot!.key, nameOf(p)]))]
+   .map(([key, name]) => ({ key, name }))
+   .sort((a, b) => a.name.localeCompare(b.name))
  );
  // The custom bots whose tokens are stored for this server, with the entries each one runs.
  // Read after the page is up, so the overview never waits for it; no answer leaves the section out.
@@ -120,9 +123,9 @@
     <Leaf state="grown" />Ayako
    </span>
   {/if}
-  {#each bots as p, i (p.bot!.key)}
+  {#each bots as bot, i (bot.key)}
    <span class="inline-flex items-center gap-1.5" style="--i:{Math.min(i + 1, 6)}">
-    <Leaf state="grown" />Ayako | {p.name}
+    <Leaf state="grown" />{bot.name}
    </span>
   {/each}
  </p>

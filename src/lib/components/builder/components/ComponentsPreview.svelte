@@ -28,7 +28,8 @@
   tree,
   selected = null,
   author = null,
-  files = {}
+  files = {},
+  plain = false
  }: {
   tree: Tree;
   selected?: string | null;
@@ -36,12 +37,17 @@
   author?: { name: string; avatarUrl: string } | null;
   /** The attached files by name: the size in bytes, and for a picture a link the browser can show. */
   files?: Record<string, { size: number; picture: string | null }>;
+  /** Nothing fills in placeholders here, so they are text like any other. */
+  plain?: boolean;
  } = $props();
+
+ const split = (text: string) =>
+  plain ? [{ text, placeholder: null }] : splitPlaceholders(text);
 
  /** Links that did not load, so a dead image shows as a tile and not as a broken picture. */
  const failed = new SvelteSet<string>();
 
- const hasToken = (text: string) => splitPlaceholders(text).some((part) => part.placeholder !== null);
+ const hasToken = (text: string) => split(text).some((part) => part.placeholder !== null);
  const isLink = (url: string) => {
   try {
    return ['http:', 'https:'].includes(new URL(url).protocol);
@@ -63,7 +69,7 @@
 </script>
 
 {#snippet tokens(text: string)}
- {#each splitPlaceholders(text) as part, i (i)}
+ {#each split(text) as part, i (i)}
   {#if part.placeholder !== null}<span class="dcv-token">{part.text}</span>{:else}{part.text}{/if}
  {/each}
 {/snippet}
@@ -105,7 +111,7 @@
  <div class="dcv-node" data-sel={selected === path || undefined}>
   {#if node.type === T.Text}
    <div class="dcv-text">
-    {#each previewBlocks(node.content, splitPlaceholders) as block, i (i)}
+    {#each previewBlocks(node.content, split) as block, i (i)}
      <div data-kind={block.kind}>
       {#each block.spans as span, j (j)}
        <span
@@ -200,7 +206,7 @@
   </div>
  </div>
  <figcaption class="px-1 pt-1.5">
-  <span class="label-sheet">Fig. · preview, placeholders marked</span>
+  <span class="label-sheet">Fig. · preview{plain ? '' : ', placeholders marked'}</span>
  </figcaption>
 </figure>
 

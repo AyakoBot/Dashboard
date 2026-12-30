@@ -16,7 +16,8 @@
   draft,
   content = '',
   author = null,
-  files = []
+  files = [],
+  plain = false
  }: {
   draft: EmbedDraft;
   /** Message text above the embed. */
@@ -24,7 +25,12 @@
   /** The name and picture a webhook sends under; null for Ayako itself. */
   author?: { name: string; avatarUrl: string } | null;
   files?: File[];
+  /** Nothing fills in placeholders here, so they are text like any other. */
+  plain?: boolean;
  } = $props();
+
+ const split = (text: string) =>
+  plain ? [{ text, placeholder: null }] : splitPlaceholders(text);
 
  // Pictures among the files show as themselves, read from memory and released when they go.
  const attached = $derived(
@@ -43,7 +49,7 @@
  const failed = new SvelteSet<string>();
  const media = (value: string) => {
   const url = value.trim();
-  const kind = linkKind(url);
+  const kind = linkKind(url, plain);
   return { url, kind: kind === 'link' && failed.has(url) ? ('failed' as const) : kind };
  };
  const when = $derived(
@@ -60,7 +66,7 @@
 
 {#snippet rich(
  text: string
-)}{#each splitPlaceholders(text) as part, i (i)}{#if part.placeholder}<span class="dc-ph"
+)}{#each split(text) as part, i (i)}{#if part.placeholder}<span class="dc-ph"
     >{part.text}</span
    >{:else}{part.text}{/if}{/each}{/snippet}
 

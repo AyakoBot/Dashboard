@@ -17,8 +17,9 @@ export const setting = 'component-builder';
 export const bodyLimit = 512 * 1024;
 
 const rowsPath = (guildId: string) => `/guilds/${guildId}/plugins/${setting}`;
-const designPath = (guildId: string, rowId: string) =>
- `/guilds/${guildId}/designs/${setting}/${rowId}`;
+/** One design of a server, or with guildId null one of the person's own (../personal). */
+const designPath = (guildId: string | null, rowId: string) =>
+ `${guildId ? `/guilds/${guildId}` : '/@me'}/designs/${setting}/${rowId}`;
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type Fetch = typeof fetch;
@@ -128,7 +129,7 @@ const toDesign = (body: unknown): Design | null =>
   : null;
 
 export const loadDesign = async (
- guildId: string,
+ guildId: string | null,
  rowId: string,
  fetchFn: Fetch = fetch
 ): Promise<LoadResult> => {
@@ -140,17 +141,21 @@ export const loadDesign = async (
 };
 
 export const saveDesign = async (
- guildId: string,
+ guildId: string | null,
  rowId: string,
  components: unknown[],
  fetchFn: Fetch = fetch
 ): Promise<SaveResult> => {
- const res = await ask(fetchFn, 'PUT', designPath(guildId, rowId), { json: components });
+ // A person's own design is emptied with null; the API refuses an empty list.
+ const json = guildId || components.length ? components : null;
+ const res = await ask(fetchFn, 'PUT', designPath(guildId, rowId), { json });
  if (res.ok) return { state: 'ok', design: toDesign(res.body) };
  if (unsure(res.status)) return { state: 'unsure' };
  if (res.status === 404) return { state: 'unavailable', message: messageOf(res.body) };
  const fallback =
-  res.status === 413 ? 'This design is larger than the API accepts.' : 'Could not save. Try again.';
+  res.status === 413
+   ? 'This message is larger than the API accepts.'
+   : 'Could not save. Try again.';
  const path = (res.body as { path?: unknown } | null)?.path;
  return {
   state: 'refused',

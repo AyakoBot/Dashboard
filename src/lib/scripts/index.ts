@@ -31,7 +31,6 @@ import type { GETResponse as GETqotd } from '@ayako/server/src/routes/v1/qotd/+s
 // Bot
 import type { GETResponse as GETBotArtworks } from '@ayako/server/src/routes/v1/bot/artworks/+server';
 import type { GETResponse as GETBotContributers } from '@ayako/server/src/routes/v1/bot/contributers/+server';
-import type { GETResponse as GETBotFeatures } from '@ayako/server/src/routes/v1/bot/features/+server';
 import type { GETResponse as GETBotReviews } from '@ayako/server/src/routes/v1/bot/reviews/+server';
 import type { GETResponse as GETBotStats } from '@ayako/server/src/routes/v1/bot/stats/+server';
 // URL Scan
@@ -95,7 +94,6 @@ type GETEndpointMap = {
  // Bot
  '/bot/stats': GETBotStats;
  '/bot/reviews': GETBotReviews;
- '/bot/features': GETBotFeatures;
  '/bot/contributers': GETBotContributers;
  '/bot/artworks': GETBotArtworks;
 

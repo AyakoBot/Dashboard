@@ -13,8 +13,9 @@ import type { APIEmbed } from 'discord-api-types/v10';
 
 const setting = 'embed-builder';
 const rowsPath = (guildId: string) => `/guilds/${guildId}/plugins/${setting}`;
-const designPath = (guildId: string, rowId: string) =>
- `/guilds/${guildId}/designs/${setting}/${rowId}`;
+/** One design of a server, or with guildId null one of the person's own (../personal). */
+const designPath = (guildId: string | null, rowId: string) =>
+ `${guildId ? `/guilds/${guildId}` : '/@me'}/designs/${setting}/${rowId}`;
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type Fetch = typeof fetch;
@@ -39,7 +40,7 @@ const messageOf = (body: unknown) => {
  return typeof message === 'string' && message && message !== 'Not Found' ? message : null;
 };
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
+export const isObject = (v: unknown): v is Record<string, unknown> =>
  !!v && typeof v === 'object' && !Array.isArray(v);
 
 // ---- the list of saved embeds (settings bridge, live)
@@ -49,7 +50,7 @@ export type BridgeResult<T> =
  | { ok: true; body: T | null }
  | { ok: false; status: number | null; unsure: boolean; message: string };
 
-const bridge = async <T>(
+export const bridge = async <T>(
  fetchFn: Fetch,
  valid: (body: unknown) => boolean,
  method: Method,
@@ -120,7 +121,7 @@ const toDesign = (body: unknown): Design | null =>
   : null;
 
 export const loadDesign = async (
- guildId: string,
+ guildId: string | null,
  rowId: string,
  fetchFn: Fetch = fetch
 ): Promise<LoadResult> => {
@@ -132,17 +133,19 @@ export const loadDesign = async (
 };
 
 export const saveDesign = async (
- guildId: string,
+ guildId: string | null,
  rowId: string,
  embed: APIEmbed,
  fetchFn: Fetch = fetch
 ): Promise<SaveResult> => {
- const res = await ask(fetchFn, 'PUT', designPath(guildId, rowId), { json: embed });
+ // A person's own embed is emptied with null; the API refuses an object without parts.
+ const json = guildId || Object.keys(embed).length ? embed : null;
+ const res = await ask(fetchFn, 'PUT', designPath(guildId, rowId), { json });
  if (res.ok) return { state: 'ok', design: toDesign(res.body) };
  if (unsure(res.status)) return { state: 'unsure' };
  if (res.status === 404) return { state: 'unavailable', message: messageOf(res.body) };
  const fallback =
-  res.status === 413 ? 'This design is larger than the API accepts.' : 'Could not save. Try again.';
+  res.status === 413 ? 'This embed is larger than the API accepts.' : 'Could not save. Try again.';
  return { state: 'refused', message: messageOf(res.body) ?? fallback };
 };
 

@@ -29,6 +29,7 @@
   files = null,
   keepFiles = false,
   author = null,
+  linksOnly = false,
   side,
   under,
   notes,
@@ -50,6 +51,8 @@
   keepFiles?: boolean;
   /** The webhook profile the message is sent under. */
   author?: { name: string; avatarUrl: string } | null;
+  /** A person's own design: link buttons only, no selects, no placeholders. */
+  linksOnly?: boolean;
   /** Under the preview. Gets the function that puts a placeholder at the caret. */
   side?: Snippet<[(token: string) => void]>;
   /** Between the editor and the bar. */
@@ -131,7 +134,7 @@
   jsonNote = res.dropped
    ? {
       ok: false,
-      text: `The design now shows the pasted JSON. ${res.dropped} uploaded files or images were left out, because a saved design can only use links.`
+      text: `The pasted JSON is now in the editor. ${res.dropped} uploaded files or images were left out, because a saved message can only use links.`
      }
    : { ok: true, text: 'The pasted JSON is now in the editor.' };
  };
@@ -199,13 +202,13 @@
  <div class="cb-split">
   <div class="cb-side" bind:this={sideBox}>
    <div class="cb-preview" bind:this={previewBox} bind:offsetHeight={previewHeight}>
-    <ComponentsPreview {tree} {author} files={shown} selected={marked} />
+    <ComponentsPreview {tree} {author} files={shown} selected={marked} plain={linksOnly} />
    </div>
    {@render side?.(insert)}
    {#if insertNote}<p class="text-sm text-warning" role="status">{insertNote}</p>{/if}
   </div>
   <div class="min-w-0" onfocusin={remember}>
-   <TreeEditor bind:tree bind:selected={open} {problems} {group} {bindings} {attach} />
+   <TreeEditor bind:tree bind:selected={open} {problems} {group} {bindings} {attach} {linksOnly} />
   </div>
  </div>
 

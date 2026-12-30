@@ -13,6 +13,8 @@
    label: 'Yours',
    items: [
     { href: '/@me/reminders', label: 'Reminders' },
+    { href: '/@me/embed-builder', label: 'Embed builder' },
+    { href: '/@me/component-builder', label: 'Component builder' },
     { href: '/@me/rp-commands', label: 'RP commands' },
     { href: '/@me/rp-stats', label: 'RP stats' },
     { href: '/@me/afk', label: 'AFK status' },
@@ -74,7 +76,7 @@
    {/if}
   </div>
  </aside>
- <div class="flex-1 min-w-0 lg:h-full lg:overflow-y-auto">
+ <div class="relative flex-1 min-w-0 lg:h-full lg:overflow-y-auto">
   {@render children()}
  </div>
 </div>

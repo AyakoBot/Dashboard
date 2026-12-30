@@ -5,6 +5,13 @@ import { PUBLIC_ID } from '$env/static/public';
 export const getMainBotInvite = (guildId: string) =>
  `https://discord.com/oauth2/authorize?client_id=${PUBLIC_ID}&permissions=1642787630327&scope=bot+applications.commands&guild_id=${guildId}&disable_guild_select=true`;
 
+/** A bot's add link as the API sends it; null for anything but Discord's own add page. */
+export const addPageOf = (link: string | null | undefined): URL | null => {
+ if (!link || !URL.canParse(link)) return null;
+ const url = new URL(link);
+ return url.protocol === 'https:' && url.hostname === 'discord.com' ? url : null;
+};
+
 /**
  * Whether a user may configure a guild: owner, Administrator or Manage Server.
  * One rule for the server rail, the picker and the guild route guard.

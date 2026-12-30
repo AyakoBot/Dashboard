@@ -228,12 +228,16 @@ export const limitProblems = (draft: EmbedDraft): string[] => {
 
 /**
  * What a link or image field holds: nothing, a value with a placeholder in it, an http or
- * https link, or something Discord will not take as a link.
+ * https link, or something Discord will not take as a link. `plain` is for a person's own embed:
+ * nothing fills in a placeholder there, so it is text like any other.
  */
-export const linkKind = (value: string): 'none' | 'placeholder' | 'link' | 'invalid' => {
+export const linkKind = (
+ value: string,
+ plain = false
+): 'none' | 'placeholder' | 'link' | 'invalid' => {
  const text = value.trim();
  if (!text) return 'none';
- if (splitPlaceholders(text).some((part) => part.placeholder)) return 'placeholder';
+ if (!plain && splitPlaceholders(text).some((part) => part.placeholder)) return 'placeholder';
  try {
   return ['http:', 'https:'].includes(new URL(text).protocol) ? 'link' : 'invalid';
  } catch {
@@ -242,8 +246,8 @@ export const linkKind = (value: string): 'none' | 'placeholder' | 'link' | 'inva
 };
 
 /** True when Discord will not take the value as a link: not http(s) and not a placeholder on its own. */
-export const linkProblem = (value: string) => {
- const kind = linkKind(value);
+export const linkProblem = (value: string, plain = false) => {
+ const kind = linkKind(value, plain);
  if (kind !== 'placeholder') return kind === 'invalid';
  if (isPlaceholder(value)) return false;
  // A placeholder inside a link: the rest still has to be a link.

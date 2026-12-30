@@ -108,7 +108,7 @@ assert.deepEqual(
 );
 assert.deepEqual(await saveDesign('1', '9', embed, proxy(413)), {
  state: 'refused',
- message: 'This design is larger than the API accepts.'
+ message: 'This embed is larger than the API accepts.'
 });
 assert.deepEqual(await saveDesign('1', '9', embed, proxy(500)), {
  state: 'refused',

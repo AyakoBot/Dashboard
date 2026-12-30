@@ -38,20 +38,21 @@
  let {
   guildId,
   rowId,
-  groups,
-  selected = $bindable(),
+  groups = null,
+  selected = $bindable(null),
   stash,
   ondirty,
   onsaved
  }: {
-  guildId: string;
+  /** null for a person's own embed, which has no feature and no placeholders. */
+  guildId: string | null;
   rowId: string;
-  groups: PlaceholderGroup[] | null;
+  groups?: PlaceholderGroup[] | null;
   /** The setting of the feature this message is for. */
-  selected: string | null;
+  selected?: string | null;
   stash: Map<string, Stashed>;
   ondirty: (rowId: string, dirty: boolean) => void;
-  onsaved: () => void;
+  onsaved?: () => void;
  } = $props();
 
  // Read once: the page creates a new editor for every entry.
@@ -117,7 +118,7 @@
   if (res.state === 'ok') {
    stored = sent;
    saveNote = { ok: true, text: 'Saved.' };
-   onsaved();
+   onsaved?.();
   } else if (res.state === 'refused') {
    saveNote = { ok: false, text: res.message };
   } else if (res.state === 'unavailable') {
@@ -125,7 +126,7 @@
     ok: false,
     text:
      res.message ??
-     'Saving from the dashboard is not available yet. Copy the JSON to keep this design.'
+     'Saving from the dashboard is not available yet. Copy the JSON to keep this embed.'
    };
   } else {
    // The write may have landed after the timeout: look at what is stored, keep the draft.
@@ -138,14 +139,14 @@
       ? { ok: true, text: 'Saved.' }
       : {
          ok: false,
-         text: 'No answer in time, and the design was not saved. Your changes are still here.'
+         text: 'No answer in time, and the embed was not saved. Your changes are still here.'
         };
-    if (stored === sent) onsaved();
+    if (stored === sent) onsaved?.();
    } else {
     saveNote = {
      ok: false,
      text:
-      'No answer in time. It is unclear whether the design was saved. Your changes are still here.'
+      'No answer in time. It is unclear whether the embed was saved. Your changes are still here.'
     };
    }
   }
@@ -216,14 +217,18 @@
 
 <div class="eb-editor mt-10" bind:clientWidth={width}>
  {#if loading}
-  <p class="text-paper-dim" role="status">Loading the design.</p>
+  <p class="text-paper-dim" role="status">Loading the embed.</p>
  {:else}
   {#if stored === null}
    <div class="panel p-4 mb-6">
-    <p class="text-paper">This design could not be loaded. {loadMessage ?? ''}</p>
+    <p class="text-paper">This embed could not be loaded. {loadMessage ?? ''}</p>
     <p class="mt-1 text-sm text-paper-dim max-w-prose">
-     Saving is off until it loads. An embed built here can still be copied as JSON and imported in Discord with
-     <span class="chip">/embed-builder create</span>.
+     {#if guildId}
+      Saving is off until it loads. An embed built here can still be copied as JSON and imported in Discord with
+      <span class="chip">/embed-builder create</span>.
+     {:else}
+      Saving is off until it loads. An embed built here can still be copied as JSON.
+     {/if}
     </p>
     <div class="mt-3">
      <Button variant="secondary" size="sm" onclick={load}>Try again</Button>
@@ -241,14 +246,14 @@
   >
    <div class="eb-side" bind:this={side}>
     <div class="eb-preview" bind:this={preview} bind:offsetHeight={previewHeight}>
-     <EmbedPreview {draft} />
+     <EmbedPreview {draft} plain={!guildId} />
     </div>
     <EmbedJson bind:draft />
-    <PlaceholderPanel {groups} bind:selected oninsert={insert} />
+    {#if guildId}<PlaceholderPanel {groups} bind:selected oninsert={insert} />{/if}
     {#if insertNote}<p class="text-sm text-warning" role="status">{insertNote}</p>{/if}
    </div>
    <div class="eb-main min-w-0" onfocusin={remember}>
-    <EmbedForm bind:draft {group} />
+    <EmbedForm bind:draft {group} plain={!guildId} />
    </div>
   </div>
 

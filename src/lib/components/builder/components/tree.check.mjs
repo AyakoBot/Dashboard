@@ -234,7 +234,7 @@ assert.notEqual(canon([1, 2]), canon([2, 1]));
 
 // Files: only where the send carries them, and only the ones that are attached.
 const withFile = [{ type: T.Gallery, items: [{ media: { url: 'attachment://a.png' } }] }];
-assert.match(messages(withFile)[0], /saved design cannot carry files/);
+assert.match(messages(withFile)[0], /saved message cannot carry files/);
 assert.deepEqual(messages(withFile, { ...checks, noFiles: 'Not here.' }), ['Not here. Use a link to the image.']);
 assert.deepEqual(messages(withFile, { ...checks, files: ['a.png'] }), []);
 assert.match(messages(withFile, { ...checks, files: ['b.png'] })[0], /No attached file is called a\.png/);
@@ -258,7 +258,7 @@ assert.deepEqual(getNode(filed.tree, filed.path), { type: T.File, file: { url: '
 assert.equal(shapeError([pdf]), null);
 assert.notEqual(shapeError([{ type: T.File }]), null);
 // It shows an attached file and nothing else, and no saved design carries one.
-assert.deepEqual(messages([pdf]), ['A saved design cannot carry files. Remove this component.']);
+assert.deepEqual(messages([pdf]), ['A saved message cannot carry files. Remove this component.']);
 assert.deepEqual(messages([pdf], { ...checks, files: ['a.pdf'] }), []);
 assert.match(messages([pdf], { ...checks, files: [] })[0], /No attached file is called a\.pdf/);
 assert.match(
@@ -271,7 +271,7 @@ const advised = issues(withToken, { ...checks, notMedia: () => 'useravatar' });
 assert.equal(advised.length, 1);
 assert.equal(advised[0].advice, true);
 assert.equal(blockReason(advised, 'saved'), null);
-assert.equal(blockReason(issues([pdf], checks), 'saved'), 'A saved design cannot carry files. Remove this component.');
+assert.equal(blockReason(issues([pdf], checks), 'saved'), 'A saved message cannot carry files. Remove this component.');
 assert.match(blockReason(issues([pdf, pdf], checks), 'saved'), /^2 places need attention before this can be saved/);
 assert.equal(blockReason([], 'saved'), null);
 
@@ -297,5 +297,25 @@ assert.match(sendBlock([...blank, ...blank], issues([...blank, ...blank], checks
 assert.equal(isInteractive([row({ type: T.Button, style: style.Link, label: 'A', url: 'https://a.b' })]), false);
 assert.equal(isInteractive([row(plain('c-x'))]), true);
 assert.equal(isInteractive([row({ type: T.RoleSelect, custom_id: 'c-r' })]), true);
+
+// A person's own design: link buttons only, no selects, no placeholders.
+const own = { isPlaceholder: () => false, bindings: null, linksOnly: true };
+assert.deepEqual(
+ addableInside([], '', false, true).filter((kind) => /select|button/i.test(kind)),
+ ['sectionButton', 'button']
+);
+assert.equal(addNode([], '', 'roleSelect', undefined, false, true).ok, false);
+const linked = ok(addNode([], '', 'button', undefined, false, true));
+assert.deepEqual(getNode(linked.tree, linked.path), { type: T.Button, style: style.Link, url: '', label: 'Button' });
+assert.match(messages(linked.tree, own)[0], /needs a link/);
+getNode(linked.tree, linked.path).url = 'https://a.b';
+assert.deepEqual(messages(linked.tree, own), []);
+const side = ok(setAccessory(ok(addNode([], '', 'sectionThumbnail')).tree, '0', 'button', true)).tree;
+assert.equal(getNode(side, '0.a').style, style.Link);
+assert.deepEqual(messages([row(plain('c-x'))], own), ['Your own messages can only have buttons with a link.']);
+assert.deepEqual(messages([row({ type: T.RoleSelect, custom_id: 'c-r' })], own), [
+ 'Your own messages cannot have a select menu. Remove it.'
+]);
+assert.deepEqual(messages(withToken, own), ['An image needs a link that starts with http:// or https://.']);
 
 console.log('tree.ts ok');

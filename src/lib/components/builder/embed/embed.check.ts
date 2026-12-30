@@ -155,6 +155,11 @@ assert.equal(linkProblem('https://x.test/a.png'), false);
 assert.equal(linkProblem('{{gif}} and more'), true);
 assert.equal(linkProblem('ftp://x.test'), true);
 assert.equal(linkProblem('example.com'), true);
+// In a person's own embed nothing fills in a placeholder: on its own it is no link.
+assert.equal(linkKind('{{gif}}', true), 'invalid');
+assert.equal(linkProblem('{{gif}}', true), true);
+assert.equal(linkProblem('https://x.test/{{userid}}.png', true), false);
+assert.equal(linkProblem('', true), false);
 
 assert.equal(parseColor('E0A48F'), '#e0a48f');
 assert.equal(parseColor(' #e0a48f '), '#e0a48f');

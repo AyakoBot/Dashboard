@@ -10,6 +10,7 @@
  import Button from '$lib/components/generic/Button.svelte';
  import ActionButton from '$lib/components/guild/ActionButton.svelte';
  import DataView from '$lib/components/guild/DataView.svelte';
+ import BotNotes from '$lib/components/guild/BotNotes.svelte';
  import PluginField from '$lib/components/guild/PluginField.svelte';
  import { viewKinds } from '$lib/components/guild/pluginApi.js';
  import type { GETGuildPlugin, POSTGuildPluginRow } from '$lib/scripts/index.js';
@@ -17,7 +18,6 @@
  import { pluginsOf, refreshPlugins } from '$lib/stores/livePlugins.svelte.js';
  import { addNotification } from '$lib/stores/notifications.svelte.js';
  import { noteEdited } from '$lib/stores/recentFeatures.svelte.js';
- import { getMainBotInvite } from '$lib/utils/discord.js';
  import { parentOf } from '$lib/utils/settingsNav.js';
  import { goto, invalidate } from '$app/navigation';
  import { resolve } from '$app/paths';
@@ -574,28 +574,6 @@
    ? { setting: a.setting, title: everyPage.find((p) => p.setting === a.setting)?.title ?? a.label }
    : pages.find((p) => p.title.toLowerCase() === a.label.toLowerCase());
 
- // The feature's own Ayako bot, where the bot offers an add link and does not know it to be on
- // this server. The link comes from the bot; only Discord's own add page is accepted.
- const ownBot = $derived.by(() => {
-  const plugin = (pluginsOf(data.guildId, data.plugins) ?? []).find((p) => p.setting === data.setting);
-  const bot = plugin?.bot as { name?: string; present: boolean; invite?: string | null } | null | undefined;
-  if (!plugin || !bot?.invite || bot.present || !URL.canParse(bot.invite)) return null;
-  const url = new URL(bot.invite);
-  if (url.protocol !== 'https:' || url.hostname !== 'discord.com') return null;
-  url.searchParams.set('guild_id', data.guildId);
-  url.searchParams.set('disable_guild_select', 'true');
-  return { name: bot.name ?? `Ayako | ${plugin.name}`, href: url.href };
- });
-
- // A feature without its own bot, on a server where only plugin bots were found. The bot list can
- // lose entries, so the page never says that the feature does not run.
- const needsMain = $derived(
-  data.guild.hasMainBot === false &&
-   (pluginsOf(data.guildId, data.plugins) ?? []).some(
-    (p) => !p.bot && (p.setting === data.setting || p.extras.some((e) => e.setting === data.setting))
-   )
- );
-
  // Neighbouring fields hidden for the same reason share one row that names them all.
  type Part = { field: Field } | { key: string; labels: string[]; reason: string };
  const parts = (fields: Field[]) =>
@@ -629,18 +607,7 @@
    {#if schema.description}
     <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose whitespace-pre-line"><ChatText text={schema.description} plain /></p>
    {/if}
-   {#if ownBot}
-    <p class="mt-3 text-sm text-paper-dim">
-     {ownBot.name} is this feature's own bot.
-     <a class="link-quiet" href={ownBot.href} target="_blank" rel="noopener noreferrer">Add it to this server</a>
-    </p>
-   {/if}
-   {#if needsMain}
-    <p class="mt-3 text-sm text-paper-dim">
-     The main Ayako bot was not found on this server. This feature needs it.
-     <a class="link-quiet" href={getMainBotInvite(data.guildId)} target="_blank" rel="noopener noreferrer">Add it to this server</a>
-    </p>
-   {/if}
+   <BotNotes guild={data.guild} plugins={data.plugins} setting={data.setting} />
    {#if data.missing.length}
     <!-- Without its list a field cannot name what is stored and would pass for unset. -->
     <p class="mt-4 text-paper" role="alert">

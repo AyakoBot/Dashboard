@@ -365,16 +365,19 @@ const entitySelects = {
  mentionableSelect: T.MentionableSelect
 } as const;
 
-const makeButton = (tree: Tree): ButtonNode => ({
- type: T.Button,
- style: style.Secondary,
- custom_id: nextCustomId(tree, 'button'),
- label: 'Button'
-});
+const makeButton = (tree: Tree, linksOnly = false): ButtonNode =>
+ linksOnly
+  ? { type: T.Button, style: style.Link, url: '', label: 'Button' }
+  : {
+     type: T.Button,
+     style: style.Secondary,
+     custom_id: nextCustomId(tree, 'button'),
+     label: 'Button'
+    };
 
 const makeThumbnail = (): ThumbnailNode => ({ type: T.Thumbnail, media: { url: '' } });
 
-const make = (tree: Tree, kind: AddKind): Node => {
+const make = (tree: Tree, kind: AddKind, linksOnly = false): Node => {
  const text = (): TextNode => ({ type: T.Text, content: 'Text' });
  switch (kind) {
   case 'text':
@@ -382,7 +385,7 @@ const make = (tree: Tree, kind: AddKind): Node => {
   case 'container':
    return { type: T.Container, components: [text()] };
   case 'sectionButton':
-   return { type: T.Section, components: [text()], accessory: makeButton(tree) };
+   return { type: T.Section, components: [text()], accessory: makeButton(tree, linksOnly) };
   case 'sectionThumbnail':
    return { type: T.Section, components: [text()], accessory: makeThumbnail() };
   case 'separator':
@@ -392,7 +395,7 @@ const make = (tree: Tree, kind: AddKind): Node => {
   case 'file':
    return { type: T.File, file: { url: '' } };
   case 'button':
-   return makeButton(tree);
+   return makeButton(tree, linksOnly);
   case 'stringSelect':
    return {
     type: T.StringSelect,
@@ -406,9 +409,15 @@ const make = (tree: Tree, kind: AddKind): Node => {
 
 /**
  * What may be added inside a parent; '' is the message itself. A File component is on offer only
- * `withFiles`, which is where the message goes out with uploaded files.
+ * `withFiles`, which is where the message goes out with uploaded files. `linksOnly` leaves out
+ * the selects (see `Checks`).
  */
-export const addableInside = (tree: Tree, parent: string, withFiles = false): AddKind[] => {
+export const addableInside = (
+ tree: Tree,
+ parent: string,
+ withFiles = false,
+ linksOnly = false
+): AddKind[] => {
  const holder = parent ? getNode(tree, parent) : null;
  let kinds: AddKind[] = [];
  if (!parent) kinds = rootKinds;
@@ -427,6 +436,7 @@ export const addableInside = (tree: Tree, parent: string, withFiles = false): Ad
  return kinds.filter(
   (kind) =>
    (withFiles || kind !== 'file') &&
+   (!linksOnly || kind === 'button' || !rowKinds.includes(kind)) &&
    (costs[kind] ?? 1) + (wraps && rowKinds.includes(kind) ? 1 : 0) <= room
  );
 };
@@ -493,16 +503,17 @@ export const addNode = (
  parent: string,
  kind: AddKind,
  index?: number,
- withFiles = false
+ withFiles = false,
+ linksOnly = false
 ): Result => {
  const tree = clone(source);
  const holder = parent ? getNode(tree, parent) : null;
  const siblings: Node[] | null = parent ? (holder ? childrenOf(holder) : null) : tree;
- if (!siblings || !addableInside(tree, parent, withFiles).includes(kind)) {
+ if (!siblings || !addableInside(tree, parent, withFiles, linksOnly).includes(kind)) {
   return no(whyNot(tree, holder));
  }
 
- const made = make(tree, kind);
+ const made = make(tree, kind, linksOnly);
  if (countText(tree) + countText([made] as Tree) > limits.text) {
   return no('This message is out of text space. All texts together hold 4000 characters.');
  }
@@ -574,13 +585,14 @@ export const moveNode = (source: Tree, path: string, offset: -1 | 1): Result => 
 export const setAccessory = (
  source: Tree,
  sectionPath: string,
- kind: 'button' | 'thumbnail'
+ kind: 'button' | 'thumbnail',
+ linksOnly = false
 ): Result => {
  const tree = clone(source);
  const section = getNode(tree, sectionPath);
  if (section?.type !== T.Section) return no('Only a section has an accessory.');
 
- section.accessory = kind === 'button' ? makeButton(tree) : makeThumbnail();
+ section.accessory = kind === 'button' ? makeButton(tree, linksOnly) : makeThumbnail();
  return { ok: true, tree, path: `${sectionPath}.a` };
 };
 
@@ -625,6 +637,11 @@ export type Checks = {
  noFiles?: string;
  /** The message goes to Discord as typed: nothing turns an image placeholder into a picture. */
  raw?: boolean;
+ /**
+  * A person's own design: no bot answers its buttons or selects, so only link buttons are left,
+  * and nothing fills in a placeholder.
+  */
+ linksOnly?: boolean;
 };
 
 /** How a component refers to a file that is uploaded with the message. */
@@ -670,7 +687,7 @@ export const issues = (tree: Tree, checks: Checks): Issue[] => {
   const add = (message: string) => {
    out.push({ path, message });
   };
-  const noFiles = checks.noFiles ?? 'A saved design cannot carry files.';
+  const noFiles = checks.noFiles ?? 'A saved message cannot carry files.';
 
   const checkId = (value: unknown, bindable: boolean) => {
    if (typeof value !== 'string' || !value || value.length > limits.customId) {
@@ -701,7 +718,7 @@ export const issues = (tree: Tree, checks: Checks): Issue[] => {
     add(
      checks.files
       ? 'An image needs a link that starts with http:// or https://, or an attached file.'
-      : 'An image needs a link that starts with http:// or https://, or a single placeholder.'
+      : `An image needs a link that starts with http:// or https://${checks.linksOnly ? '.' : ', or a single placeholder.'}`
     );
    }
    // Advice: which feature a design is for is the admin's guess, and the API does not know it.
@@ -762,7 +779,8 @@ export const issues = (tree: Tree, checks: Checks): Issue[] => {
        `A link button needs a link that starts with http:// or https://, at most ${limits.buttonUrl} characters long.`
       );
      }
-    } else {
+    } else if (checks.linksOnly) add('Your own messages can only have buttons with a link.');
+    else {
      if (node.url !== undefined) add('Only a link button can have a link.');
      checkId(node.custom_id, true);
     }
@@ -795,6 +813,10 @@ export const issues = (tree: Tree, checks: Checks): Issue[] => {
     }
     break;
    default: {
+    if (checks.linksOnly) {
+     add('Your own messages cannot have a select menu. Remove it.');
+     break;
+    }
     checkId(node.custom_id, false);
     if ((node.placeholder?.length ?? 0) > limits.selectPlaceholder) {
      add(`The placeholder is longer than ${limits.selectPlaceholder} characters.`);
@@ -998,7 +1020,7 @@ export const importJson = (
  const tree = list.flatMap(visit);
  if (blocked) {
   return no(
-   'This design uses an uploaded image as a thumbnail. Replace it with an image link, then paste it again.'
+   'This message uses an uploaded image as a thumbnail. Replace it with an image link, then paste it again.'
   );
  }
 

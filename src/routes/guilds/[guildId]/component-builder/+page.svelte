@@ -27,6 +27,7 @@
  import DesignEditor, { type Stashed } from '$lib/components/builder/components/DesignEditor.svelte';
  import SendEditor from '$lib/components/builder/components/SendEditor.svelte';
  import Button from '$lib/components/generic/Button.svelte';
+ import BotNotes from '$lib/components/guild/BotNotes.svelte';
  import PluginField from '$lib/components/guild/PluginField.svelte';
  import type { GETGuildPlugin } from '$lib/scripts/index.js';
  import { noteEdited, noteViewed } from '$lib/stores/recentFeatures.svelte.js';
@@ -285,6 +286,7 @@
    {#if schema.description}
     <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose whitespace-pre-line">{schema.description}</p>
    {/if}
+   <BotNotes guild={data.guild} plugins={data.plugins} {setting} />
   </header>
 
   <nav class="mt-6 inline-flex gap-0.5 bg-plate-2 border border-line rounded-md p-0.5" aria-label="Builder mode">

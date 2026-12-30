@@ -21,6 +21,7 @@
  import EmbedEditor, { type Stashed } from '$lib/components/builder/embed/EmbedEditor.svelte';
  import EmbedSender, { emptyWorking } from '$lib/components/builder/embed/EmbedSender.svelte';
  import Button from '$lib/components/generic/Button.svelte';
+ import BotNotes from '$lib/components/guild/BotNotes.svelte';
  import PluginField from '$lib/components/guild/PluginField.svelte';
  import type { GETGuildPlugin } from '$lib/scripts/index.js';
  import { noteEdited } from '$lib/stores/recentFeatures.svelte.js';
@@ -278,6 +279,7 @@
      {schema.description}
     </p>
    {/if}
+   <BotNotes guild={data.guild} plugins={data.plugins} {setting} />
   </header>
 
   <nav

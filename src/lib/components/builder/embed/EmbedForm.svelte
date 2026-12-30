@@ -25,11 +25,14 @@
 
  let {
   draft = $bindable(),
-  group
+  group,
+  plain = false
  }: {
   draft: EmbedDraft;
   /** The feature the message is for; null when none is chosen. */
   group: PlaceholderGroup | null;
+  /** Nothing fills in placeholders here, so a link field takes only a link. */
+  plain?: boolean;
  } = $props();
 
  const uid = $props.id();
@@ -88,9 +91,9 @@
 {#snippet notes(value: string, isLink: boolean, isImage = false)}
  {@const unknown = unknownPlaceholders(value, group)}
  {@const notImage = isImage ? notMediaPlaceholder(value, group) : null}
- {#if isLink && linkProblem(value)}
+ {#if isLink && linkProblem(value, plain)}
   <p class="mt-1 text-sm text-warning">
-   Discord takes an http or https link here, or a placeholder on its own.
+   Discord takes an http or https link here{plain ? '.' : ', or a placeholder on its own.'}
   </p>
  {/if}
  {#if notImage}
