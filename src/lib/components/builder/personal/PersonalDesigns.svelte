@@ -253,9 +253,10 @@
    </h1>
    <p class="font-display italic text-lg text-paper-dim mt-2 max-w-prose">{about}</p>
    <p class="mt-3 text-sm text-paper-dim max-w-prose">
-    <span class="chip">/embeds library</span> sends them in Discord.
+    <span class="chip">/embeds send</span> posts them in Discord,
+    <span class="chip">/embeds library</span> lists them there.
     {#if addPage}
-     The command needs its bot on your account.
+     Both commands need their bot on your account.
      <a class="link-quiet" href={addPage.href} target="_blank" rel="noopener noreferrer"
       >Add it to your account</a
      >
