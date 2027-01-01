@@ -5,6 +5,7 @@
   * Inputs marked data-ph take a placeholder from the panel (see EmbedEditor).
   */
  import Button from '$lib/components/generic/Button.svelte';
+ import ColorSwatch from '$lib/components/generic/ColorSwatch.svelte';
  import Switch from '$lib/components/generic/Switch.svelte';
  import clsx from 'clsx';
  import { tick, untrack } from 'svelte';
@@ -152,13 +153,7 @@
   <div>
    <label for="{uid}-color" class="font-500 text-paper">Colour</label>
    <div class="mt-1.5 flex flex-wrap items-center gap-2">
-    <input
-     type="color"
-     class="eb-swatch border border-line-strong bg-plate-2 focus-ring"
-     aria-label="Pick a colour"
-     value={draft.color || '#000000'}
-     oninput={(e) => commitColor(e.currentTarget.value)}
-    />
+    <ColorSwatch label="Pick a colour" value={draft.color} oninput={commitColor} />
     <div class="w-36">
      <input
       id="{uid}-color"
@@ -334,22 +329,6 @@
  @container (min-width: 34rem) {
   .eb-pair {
    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
- }
- .eb-swatch {
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0.2rem;
-  border-radius: 0.35rem 0.8rem 0.35rem 0.8rem;
-  cursor: pointer;
-  transition:
-   background-color 200ms var(--ease-organic),
-   border-color 200ms var(--ease-organic);
- }
- @media (hover: hover) {
-  .eb-swatch:hover {
-   background-color: var(--plate-3);
-   border-color: var(--paper-faint);
   }
  }
 </style>

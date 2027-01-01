@@ -10,7 +10,9 @@
  import MemberPicker from './editors/MemberPicker.svelte';
  import MessageInput from './editors/MessageInput.svelte';
  import SecretInput from './editors/SecretInput.svelte';
+ import { parseColor } from '$lib/components/builder/embed/embed.js';
  import ChatText from '$lib/components/chat/ChatText.svelte';
+ import ColorSwatch from '$lib/components/generic/ColorSwatch.svelte';
  import Select from '$lib/components/generic/Select.svelte';
  import Switch from '$lib/components/generic/Switch.svelte';
  import type { GETGuildPlugin } from '$lib/scripts/index.js';
@@ -72,6 +74,8 @@
     return 'number';
    case 'duration':
     return 'duration';
+   case 'color':
+    return 'color';
    case 'channel':
    case 'channels':
    case 'category':
@@ -156,7 +160,8 @@
    return value === null || value === undefined || Number.isNaN(n) ? '' : formatDuration(field.ms ? n / 1000 : n);
   }
   if (kind === 'strings') return Array.isArray(value) ? value.join('\n') : '';
-  return value === null || value === undefined ? '' : String(value);
+  const text = value === null || value === undefined ? '' : String(value);
+  return kind === 'color' ? (parseColor(text) ?? text) : text;
  });
  // Writable derived: follows the saved value, holds the admin's draft in between.
  let draft = $derived(initialText);
@@ -178,6 +183,7 @@
   localError = '';
   const typed = edited;
   edited = false;
+  if (kind === 'color') draft = parseColor(draft) ?? draft.trim();
   if (draft === initialText) {
    // Emptying what was typed into a write-only field clears the stored value.
    if (writeOnly && typed && draft === '') return save(null);
@@ -198,7 +204,19 @@
   if (kind === 'strings') {
    return save(draft.split('\n').map((l) => l.trim()).filter(Boolean));
   }
+  if (kind === 'color' && draft && !parseColor(draft)) {
+   return (localError = 'Use a six-digit hex colour such as #e0a48f.');
+  }
   save(draft === '' ? null : draft);
+ };
+ const clearColor = () => {
+  // The button goes away with the colour, so the swatch takes the focus. Half-typed text is
+  // dropped first: leaving the text fires its change event, which would save once more.
+  draft = initialText;
+  document.getElementById(`${id}-picker`)?.focus();
+  draft = '';
+  edited = true;
+  commitText();
  };
  // A value refused while offline is sent again when the field is left again, once the connection
  // is back. Only the typed fields: their draft survives a refusal. Other refusals wait for an edit.
@@ -206,7 +224,7 @@
  $effect(() => {
   offline = !!error && !navigator.onLine;
  });
- const typedKind = $derived(['string', 'number', 'duration', 'strings'].includes(kind));
+ const typedKind = $derived(['string', 'number', 'duration', 'strings', 'color'].includes(kind));
  const retry = () => {
   if (!changed && offline && error && typedKind) commitText();
   changed = false;
@@ -304,6 +322,24 @@
    <input {id} class="input-base font-mono" placeholder="e.g. 15m or 1d 2h" aria-invalid={shownError ? 'true' : undefined} aria-describedby={shownError ? `${id}-error` : undefined} value={draft} oninput={(e) => ((draft = e.currentTarget.value), (edited = true))} onchange={commitText} onkeydown={keys} />
   {:else if kind === 'strings'}
    <textarea {id} class="input-base min-h-24" placeholder={field.description ? undefined : 'One per line'} aria-invalid={shownError ? 'true' : undefined} aria-describedby={shownError ? `${id}-error` : undefined} value={draft} oninput={(e) => ((draft = e.currentTarget.value), (edited = true))} onchange={commitText} onkeydown={keys}></textarea>
+  {:else if kind === 'color'}
+   <div class="flex flex-wrap items-center gap-2">
+    <!-- Moving in the picker only shows the colour; closing it saves. -->
+    <ColorSwatch
+     id="{id}-picker"
+     label="{field.label} picker"
+     value={parseColor(draft) ?? ''}
+     oninput={(color) => ((draft = color || initialText), (localError = ''))}
+     onchange={(color) => ((draft = color), (edited = true), commitText())}
+    />
+    <div class="w-40">
+     <input {id} class="input-base font-mono" placeholder="e.g. #e0a48f" autocomplete="off" spellcheck="false" aria-invalid={shownError ? 'true' : undefined} aria-describedby={shownError ? `${id}-error` : undefined} value={draft} oninput={(e) => ((draft = e.currentTarget.value), (edited = true))} onchange={commitText} onkeydown={keys} />
+    </div>
+    {#if value && !field.required}
+     <!-- The press must not blur the text first: that would save a half-typed colour. -->
+     <button type="button" class="link-quiet text-sm" aria-label="Clear {field.label}" onmousedown={(e) => e.preventDefault()} onclick={clearColor}>Clear</button>
+    {/if}
+   </div>
   {:else if kind === 'channel'}
    <Select
     type="Channel"

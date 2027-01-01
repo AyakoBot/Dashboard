@@ -2,6 +2,7 @@
  import Badge from '$lib/components/generic/Badge.svelte';
  import Button from '$lib/components/generic/Button.svelte';
  import EmptyState from '$lib/components/generic/EmptyState.svelte';
+ import ColorSwatch from '$lib/components/generic/ColorSwatch.svelte';
  import FormField from '$lib/components/generic/FormField.svelte';
  import LiveRegion from '$lib/components/generic/LiveRegion.svelte';
  import LoadingSpinner from '$lib/components/generic/LoadingSpinner.svelte';
@@ -35,6 +36,7 @@
  };
 
  // ---- demo state ---------------------------------------------------------
+ let colorValue = $state('');
  let switchOn = $state(true);
  let switchSmall = $state(false);
  let switchDisabled = $state(true);
@@ -600,6 +602,10 @@
        }}
       />
      </FormField>
+     <div class="flex items-center gap-3">
+      <ColorSwatch label="Colour" value={colorValue} oninput={(color) => (colorValue = color)} />
+      <span class="font-mono text-sm text-paper-dim">{colorValue || 'Not set'}</span>
+     </div>
      <div class="space-y-4">
       <Switch name="dc-switch-md" title="Default switch" bind:checked={switchOn} />
       <Switch name="dc-switch-sm" title="Small switch" size="sm" bind:checked={switchSmall} />

@@ -157,7 +157,7 @@
  type Field = GETGuildPlugin['groups'][number]['fields'][number];
  // Typed values stay in their field after a refusal so they can be corrected; switches and
  // pickers are re-mounted instead and snap back to the stored value.
- const typed = ['string', 'number', 'duration', 'strings'];
+ const typed = ['string', 'number', 'duration', 'strings', 'color'];
  const keepsDraft = (field: Field) => !field.secret && !field.options?.length && typed.includes(field.editor);
 
  /** Why a write failed, in a sentence. Raw status words from the API are never shown. */

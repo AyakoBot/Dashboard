@@ -9,6 +9,7 @@
   * raw text and anything over a limit is reported, never removed.
   */
  import Button from '$lib/components/generic/Button.svelte';
+ import ColorSwatch from '$lib/components/generic/ColorSwatch.svelte';
  import Switch from '$lib/components/generic/Switch.svelte';
  import clsx from 'clsx';
  import { tick } from 'svelte';
@@ -427,12 +428,11 @@
      typeof node.accent_color === 'number' ? `#${node.accent_color.toString(16).padStart(6, '0')}` : null}
     <div class="mt-3 flex flex-wrap items-center gap-3">
      <label for="{uid}-colour" class="font-500 text-paper">Accent colour</label>
-     <input
+     <ColorSwatch
       id="{uid}-colour"
-      type="color"
-      class="h-8 w-12 rounded-sm border border-line-strong bg-plate-2"
-      value={colour ?? '#000000'}
-      oninput={(e) => (node.accent_color = parseInt(e.currentTarget.value.slice(1), 16))}
+      label="Accent colour"
+      value={colour ?? ''}
+      oninput={(hex) => (node.accent_color = hex ? parseInt(hex.slice(1), 16) : undefined)}
      />
      {#if colour}
       <span class="font-mono text-xs text-paper-dim">{colour}</span>
