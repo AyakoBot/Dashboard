@@ -19,11 +19,12 @@
  import { addNotification } from '$lib/stores/notifications.svelte.js';
  import { noteEdited } from '$lib/stores/recentFeatures.svelte.js';
  import { parentOf } from '$lib/utils/settingsNav.js';
+ import type { RChannel } from '@ayako/utility';
  import { goto, invalidate } from '$app/navigation';
  import { resolve } from '$app/paths';
  import { navigating, page } from '$app/state';
  import { setContext, tick, untrack } from 'svelte';
- import { SvelteMap } from 'svelte/reactivity';
+ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
  import type { PageData } from './$types';
 
  const { data }: { data: PageData } = $props();
@@ -57,8 +58,43 @@
   missing.forEach((id) => asked.add(id));
   void memberNames(data.guildId, missing).then((found) => Object.assign(users, found));
  });
+
+ // A setting can hold a channel the list leaves out: an archived post, one Service opened for the
+ // last save, or a channel hidden from this admin. Each is looked up once: the API stops looking
+ // for a while after ten it cannot show. Without a list every id would be missing, so none is asked.
+ let found = $state<RChannel[]>([]);
+ const answered = new SvelteSet<string>();
+ const channels = $derived.by(() => {
+  const listed = new Set(data.channels.map((c) => c.id));
+  return [...data.channels, ...found.filter((c) => c.guild_id === data.guildId && !listed.has(c.id))];
+ });
+ const channelEditors = ['channel', 'channels', 'category', 'voice'];
+ const unresolved = $derived.by(() => {
+  if (data.missing.includes('channels')) return [];
+  const known = new Set(channels.map((c) => c.id));
+  const stored = schema.groups
+   .flatMap((g) => g.fields)
+   .filter((f) => channelEditors.includes(f.editor))
+   .flatMap((f) => [row?.values[f.column]].flat());
+  return [...new Set(stored.map(String))].filter(
+   (id) => /^\d{17,20}$/.test(id) && !known.has(id) && !answered.has(id)
+  );
+ });
+ let asking = false;
+ $effect(() => {
+  const ids = unresolved.slice(0, 25);
+  if (!ids.length || asking) return;
+  asking = true;
+  void ask('GET', `/guilds/${data.guildId}/channels?ids=${ids}`).then((res) => {
+   asking = false;
+   if (res.ok && Array.isArray(res.body)) {
+    found.push(...(res.body as RChannel[]).filter((c) => ids.includes(c.id)));
+   }
+   ids.forEach((id) => answered.add(id));
+  });
+ });
  setContext<MentionNames>(mentionNames, {
-  channel: (id) => data.channels.find((c) => c.id === id)?.name ?? (data.missing.includes('channels') ? id : 'deleted-channel'),
+  channel: (id) => channels.find((c) => c.id === id)?.name ?? (data.missing.includes('channels') ? id : 'deleted-channel'),
   role: (id) => data.roles.find((r) => r.id === id) ?? { name: data.missing.includes('roles') ? id : 'deleted-role' },
   user: (id) => users[id] ?? id,
   setting: () => null
@@ -297,7 +333,7 @@
  const byName = (text: string) =>
   text
    .replace(/<@&(\d+)>/g, (raw, id) => data.roles.find((r) => r.id === id)?.name ?? raw)
-   .replace(/<#(\d+)>/g, (raw, id) => data.channels.find((c) => c.id === id)?.name ?? raw);
+   .replace(/<#(\d+)>/g, (raw, id) => channels.find((c) => c.id === id)?.name ?? raw);
  /** A write that failed after the admin left its page: the field is gone, so a toast tells it. */
  const tellLeft = (what: string, late: boolean, message?: string) =>
   void addNotification({
@@ -611,7 +647,7 @@
    {#if data.missing.length}
     <!-- Without its list a field cannot name what is stored and would pass for unset. -->
     <p class="mt-4 text-paper" role="alert">
-     The {data.missing.join(' and ')} of this server could not be loaded, so fields that use them look empty.
+     The {data.missing.join(' and ')} of this server could not be loaded, so fields that use them cannot show what is stored.
     </p>
     <!-- aria-disabled, so a keyboard user keeps focus on it while the lists are read again. -->
     <button
@@ -755,7 +791,8 @@
            {field}
            value={row?.values[field.column] ?? null}
            roles={data.roles}
-           channels={data.channels}
+           {channels}
+           looking={unresolved.length > 0}
            saving={saving.get(field.column) ?? false}
            saved={saved.has(savedKey(field.column))}
            error={errors.get(field.column) ?? ''}
@@ -785,7 +822,7 @@
          guildId={data.guildId}
          {view}
          roles={data.roles}
-         channels={data.channels}
+         {channels}
          stamp={`${runs}:${JSON.stringify(row?.values ?? null)}`}
         />
        {/each}

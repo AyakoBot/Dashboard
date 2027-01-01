@@ -17,6 +17,7 @@
  import Switch from '$lib/components/generic/Switch.svelte';
  import type { GETGuildPlugin } from '$lib/scripts/index.js';
  import type { BotIdentity, GuildBot, SecretWrite } from '$lib/scripts/v3.js';
+ import { isThread, unknownChannel, withThreads } from '$lib/utils/channels.js';
  import type { RChannel, RRole } from '@ayako/utility';
 
  type Field = GETGuildPlugin['groups'][number]['fields'][number];
@@ -26,6 +27,7 @@
   value,
   roles,
   channels,
+  looking = false,
   saving = false,
   saved = false,
   error = '',
@@ -41,6 +43,8 @@
   value: unknown;
   roles: RRole[];
   channels: RChannel[];
+  /** Stored channels missing from the list are still being looked up. */
+  looking?: boolean;
   saving?: boolean;
   /** True for a moment after this field's save succeeded. */
   saved?: boolean;
@@ -243,11 +247,19 @@
   if (e.key === 'Enter' && !edited && shownError && e.currentTarget instanceof HTMLInputElement) commitText();
  };
 
+ const allChannels = $derived(kind === 'channel' ? withThreads(channels) : []);
  const channelOptions = $derived.by(() => {
   const types =
    field.channelTypes ?? (field.editor === 'category' ? [4] : field.editor === 'voice' ? [2, 13] : null);
-  return types ? channels.filter((c) => types.includes(c.type)) : channels;
+  return allChannels.filter((c) => (types ? types.includes(c.type) : !isThread(c)));
  });
+ // Every stored id keeps its place: one left out here would be gone from the next save.
+ const pickedChannels = $derived(
+  ids.map((id) => allChannels.find((c) => c.id === id) ?? unknownChannel(id, looking))
+ );
+ const lost = $derived(
+  !looking && allChannels.length > 0 && ids.some((id) => !allChannels.some((c) => c.id === id))
+ );
 
  // value|||label, then |||description when there is one (OptionDisplay shows it as a second line).
  const encoded = $derived(
@@ -347,13 +359,16 @@
     label={field.label}
     options={channelOptions}
     hint="No channels found."
-    selectedOptions={channels.filter((c) => ids.includes(c.id))}
+    selectedOptions={pickedChannels}
     maxOpts={many ? 25 : 1}
     minOpts={0}
     required={!!field.required && ids.length > 0}
     searchable
     onupdate={(picked) => pick(picked.map((c) => c.id))}
    />
+   {#if lost}
+    <p class="mt-1 text-xs text-paper-faint">An unknown channel may be deleted, or hidden from you.</p>
+   {/if}
   {:else if kind === 'role'}
    <Select
     type="Role"

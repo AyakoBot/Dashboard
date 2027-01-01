@@ -1,5 +1,6 @@
 import { settingsError } from '$lib/server/session';
 import makeRequest from '$lib/scripts/util/makeRequest';
+import { isThread } from '$lib/utils/channels';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
@@ -16,7 +17,7 @@ export const load: PageServerLoad = async (event) => {
  if (parent !== null && !/^[\w-]{1,64}$/.test(parent)) error(404, 'Unknown feature');
 
  let status = 0 as number;
- const [schema, roles, channels] = await Promise.all([
+ const [schema, roles, list] = await Promise.all([
   makeRequest(
    { method: 'GET', path: '/guilds/:guildId/plugins/:setting' },
    {
@@ -46,6 +47,19 @@ export const load: PageServerLoad = async (event) => {
  if (!schema && status === 400) error(404, 'Open this list from the entry it belongs to.');
  if (!schema)
   return settingsError(event, status, 'This feature could not be loaded. Service did not answer.');
+
+ // Threads and posts cost the API a call to Discord, so they are read only where a field offers them.
+ const threads = schema.groups.some((g) =>
+  g.fields.some((f) => f.channelTypes?.some((type) => isThread({ type })))
+ );
+ const channels =
+  (threads &&
+   (await makeRequest(
+    { method: 'GET', path: '/guilds/:guildId/channels' },
+    { guildId: params.guildId, query: 'threads=true' },
+    fetch
+   ))) ||
+  list;
 
  return {
   schema,

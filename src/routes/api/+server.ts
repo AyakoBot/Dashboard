@@ -16,7 +16,7 @@ const Body = z.object({
  path: z
   .string()
   .startsWith('/', { message: 'Invalid path format (1)' })
-  .regex(/^\/(?:[a-zA-Z0-9\-_@]+(?:\/[a-zA-Z0-9\-_@]+)*)?(?:\?[a-zA-Z0-9=&\-_@.]*)?$/, {
+  .regex(/^\/(?:[a-zA-Z0-9\-_@]+(?:\/[a-zA-Z0-9\-_@]+)*)?(?:\?[a-zA-Z0-9=&\-_@.,]*)?$/, {
    message: 'Invalid path format (2)'
   }),
  // GETs from page loads send no body; zod 4 treats a bare z.unknown() key as required.

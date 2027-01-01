@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { isThread } from '$lib/utils/channels.js';
  import { tick } from 'svelte';
  import type { RChannel, RRole, RUser } from '@ayako/utility';
  import clsx from 'clsx';
@@ -59,6 +60,7 @@
   if (channel.type === 2 || channel.type === 13) return 'i-tabler-volume';
   if (channel.type === 4) return 'i-tabler-folder';
   if (channel.type === 15) return 'i-tabler-messages';
+  if (isThread(channel)) return 'i-tabler-message';
   return 'i-tabler-hash';
  };
 
